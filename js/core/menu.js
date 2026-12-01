@@ -16,6 +16,8 @@ export const MODUL = {
     ket: ['Format sesuai 2026-DATA ATENSI RSTSKPO.xlsx, terisi otomatis dari BNBA', 'Koreksi oleh Pokja Keuangan dengan nilai asli tetap tersimpan', 'Rekap per jenis bantuan, provinsi, kab/kota, dan bulan SP2D'] },
   master: { label: 'Master BNBA', ikon: 'database', rute: '/master-bnba', judul: ['Master BNBA', '(Basis Data Tunggal Penerima Manfaat)'],
     ket: ['BNBA lintas Pokja dengan NIK sebagai kunci tunggal', 'Data sensitif tersamar sesuai hak akses', 'Detail PM per NIK: BNBA, Usulan & SK, Pencairan, Dokumentasi, Supermonev, Riwayat'] },
+  profilPm: { label: 'Profil PM', ikon: 'user-circle', rute: '/profil-pm', judul: ['Profil PM', '— Unduh Profil Penerima Manfaat'],
+    ket: ['Cari PM dengan NIK atau nama', 'Unduh profil lengkap atau Supermonev saja (PDF / PowerPoint)', 'Pilihan internal (NIK & No. KK lengkap) atau instansi luar (disamarkan)'] },
   dashSupermonev: { label: 'Dashboard Supermonev', ikon: 'chart', rute: '/dashboard-supermonev', judul: ['Dashboard Supermonev', '— Evaluasi Hasil Pascapenyaluran'],
     ket: ['Ringkasan status hasil evaluasi lapangan', 'Ringkasan kendala dan grafik distribusi', 'Ekspor PPTX (2 slide per PM) dan Excel'] },
   lks: { label: 'Data LKS', ikon: 'lks', rute: '/data-lks', judul: ['Data LKS', 'TSKPO'],
@@ -84,7 +86,7 @@ export const MODUL = {
 for (const [id, m] of Object.entries(MODUL)) m.id = id;
 export const modulDariRute = (path) => Object.values(MODUL).find((m) => m.rute === path);
 
-const BERSAMA = ['beranda', 'rekonsiliasi', 'rekap', 'master', 'dashSupermonev', 'lks', 'aster', 'kepegawaian', 'jadwal', 'dokBersama', 'pesan'];
+const BERSAMA = ['beranda', 'rekonsiliasi', 'rekap', 'master', 'profilPm', 'dashSupermonev', 'lks', 'aster', 'kepegawaian', 'jadwal', 'dokBersama', 'pesan'];
 
 /** Daftar grup menu sesuai peran efektif. */
 export function grupMenu(s) {

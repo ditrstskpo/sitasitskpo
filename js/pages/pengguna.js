@@ -16,7 +16,7 @@ export async function render(el, { query, segarkanSesi }) {
 
   el.innerHTML = String(html`
     ${judulHalaman({ pill: 'Hak Akses & Allowlist', sorot: 'Pengguna', sisa: '& Hak Akses',
-      sub: 'Hanya email yang terdaftar di sini yang dapat masuk (dengan Google, atau dengan Akun Kemensos lewat kode WhatsApp). Maksimal 2 Super Admin aktif; penambahan dan penggantian dilakukan di halaman ini tanpa mengubah kode.',
+      sub: 'Hanya email yang terdaftar di sini yang dapat masuk (email Google untuk Masuk dengan Google, atau Email Akun Kemensos untuk masuk lewat kode WhatsApp). Maksimal 2 Super Admin aktif; penambahan dan penggantian dilakukan di halaman ini tanpa mengubah kode.',
       aksi: String(html`<button type="button" class="btn btn-primary" data-tambah>${raw(ikon('user-plus', 20))} Tambah Pengguna</button>`) })}
     <div data-kpi>${skelKartu(4)}</div>
     <section class="card filter-card">
@@ -101,7 +101,7 @@ export async function render(el, { query, segarkanSesi }) {
       <tbody>${baris.map((u, i) => html`<tr>
         <td class="no">${(hal - 1) * PER + i + 1}</td>
         <td style="min-width:280px"><div class="sel-id"><span class="avatar" style="--c:${warnaDari(u.nama)}">${inisial(u.nama)}</span>
-          <span><b>${u.nama}${u.id === sayaId ? html` <span class="badge b-ok" style="height:22px;font-size:.6875rem">Anda</span>` : ''}</b><small style="overflow-wrap:anywhere">${u.email}</small>${u.email_kemensos ? html`<small style="overflow-wrap:anywhere" title="Email Akun Kemensos">Kemensos: ${u.email_kemensos}</small>` : ''}${u.nip ? html`<small>NIP ${u.nip}</small>` : ''}</span></div></td>
+          <span><b>${u.nama}${u.id === sayaId ? html` <span class="badge b-ok" style="height:22px;font-size:.6875rem">Anda</span>` : ''}</b>${u.email ? html`<small style="overflow-wrap:anywhere" title="Email Google">Google: ${u.email}</small>` : ''}${u.email_kemensos ? html`<small style="overflow-wrap:anywhere" title="Email Akun Kemensos">Kemensos: ${u.email_kemensos}</small>` : ''}${u.nip ? html`<small>NIP ${u.nip}</small>` : ''}</span></div></td>
         <td style="min-width:240px">${peranSel(u)}</td>
         <td>${badgeAktif(u.aktif)}</td>
         <td style="white-space:nowrap"><span title="${tanggalJam(u.login_terakhir)}">${u.login_terakhir ? relatif(u.login_terakhir) : html`<span class="redup">Belum pernah login</span>`}</span></td>
@@ -109,7 +109,8 @@ export async function render(el, { query, segarkanSesi }) {
           <button type="button" class="btn btn-sm btn-secondary" data-ubah="${u.id}">${raw(ikon('pencil', 16))} Ubah</button>
           ${u.id === sayaId ? '' : u.aktif
             ? html`<button type="button" class="btn btn-sm btn-ghost" data-nonaktif="${u.id}" style="color:var(--merah)">${raw(ikon('user-x', 16))} Nonaktifkan</button>`
-            : html`<button type="button" class="btn btn-sm btn-ghost" data-aktifkan="${u.id}">${raw(ikon('user-check', 16))} Aktifkan</button>`}
+            : html`<button type="button" class="btn btn-sm btn-ghost" data-aktifkan="${u.id}">${raw(ikon('user-check', 16))} Aktifkan</button>
+              <button type="button" class="btn btn-sm btn-ghost" data-hapus="${u.id}" style="color:var(--merah)">${raw(ikon('trash', 16))} Hapus</button>`}
         </div></td></tr>`)}</tbody></table></div>
       ${total > PER ? pager({ hal, total, per: PER }) : ''}`);
     tabel._baris = baris;
@@ -127,10 +128,11 @@ export async function render(el, { query, segarkanSesi }) {
         <div class="form-section"><div class="form-section-head"><span class="no">1</span><h3>Identitas & Akun Masuk</h3></div>
           <div class="form-grid">
             <div class="field"><label class="label" for="u-nama">Nama lengkap<span class="wajib">*</span></label><input id="u-nama" name="nama" class="input" value="${u?.nama || ''}" autocomplete="off" autofocus><div class="err" hidden></div></div>
-            <div class="field"><label class="label" for="u-email">Email Google<span class="wajib">*</span></label><input id="u-email" name="email" type="email" class="input" value="${u?.email || ''}" autocomplete="off" inputmode="email"><div class="err" hidden></div>
-              <span class="help" data-email-help>${baru ? 'Email ini yang dipakai untuk "Masuk dengan Google".' : ''}</span></div>
-            <div class="field"><label class="label" for="u-emailk">Email Akun Kemensos <span class="redup" style="font-weight:500">(opsional)</span></label><input id="u-emailk" name="email_kemensos" type="email" class="input" value="${u?.email_kemensos || ''}" autocomplete="off" inputmode="email" placeholder="nama@kemensos.go.id"><div class="err" hidden></div>
-              <span class="help">Dipakai untuk "Masuk dengan Akun Kemensos" (kode dikirim lewat WhatsApp). Isi bila email dinas berbeda dengan email Google di atas.</span></div>
+            <div class="field penuh"><div class="info-card biru" style="margin:0">${raw(ikon('info', 18, 'ik'))}<span><b>Isi minimal satu email.</b> Email Google untuk "Masuk dengan Google", Email Akun Kemensos untuk "Masuk dengan Akun Kemensos" (kode lewat WhatsApp). Boleh diisi keduanya.</span></div></div>
+            <div class="field"><label class="label" for="u-email">Email Google</label><input id="u-email" name="email" type="email" class="input" value="${u?.email || ''}" autocomplete="off" inputmode="email" placeholder="nama@gmail.com"><div class="err" hidden></div>
+              <span class="help" data-email-help>Untuk "Masuk dengan Google". Kosongkan bila orang ini hanya memakai Akun Kemensos.</span></div>
+            <div class="field"><label class="label" for="u-emailk">Email Akun Kemensos</label><input id="u-emailk" name="email_kemensos" type="email" class="input" value="${u?.email_kemensos || ''}" autocomplete="off" inputmode="email" placeholder="nama@kemensos.go.id"><div class="err" hidden></div>
+              <span class="help">Untuk "Masuk dengan Akun Kemensos" (kode dikirim lewat WhatsApp ke nomor di bawah).</span></div>
             <div class="field"><label class="label" for="u-nip">NIP / Nomor Induk <span class="redup" style="font-weight:500">(opsional)</span></label><input id="u-nip" name="nip" class="input" value="${u?.nip || ''}" inputmode="numeric"></div>
             <div class="field"><label class="label" for="u-hp">Nomor HP / WhatsApp</label><input id="u-hp" name="no_hp" class="input" value="${u?.no_hp || ''}" inputmode="tel" placeholder="08…">
               <div class="help">Dipakai untuk kode masuk "Akun Kemensos" (dikirim lewat WhatsApp) dan notifikasi WhatsApp.</div></div>
@@ -193,7 +195,7 @@ export async function render(el, { query, segarkanSesi }) {
     });
     if (!baru && u.auth_id) {
       form.email.addEventListener('input', () => {
-        m.el.querySelector('[data-email-help]').innerHTML = form.email.value.trim().toLowerCase() !== u.email
+        m.el.querySelector('[data-email-help]').innerHTML = form.email.value.trim().toLowerCase() !== (u.email || '')
           ? String(html`<span style="color:var(--emas-teks2)">${raw(ikon('alert', 14))} Mengganti email memutus tautan akun Google lama. Pengguna masuk dengan email baru.</span>`) : '';
       });
     }
@@ -218,8 +220,8 @@ export async function render(el, { query, segarkanSesi }) {
       };
       let ok = true;
       if (!data.nama) { salahkan('nama', 'Nama wajib diisi.'); ok = false; }
-      if (!data.email) { salahkan('email', 'Email wajib diisi.'); ok = false; }
-      else if (!emailValid(data.email)) { salahkan('email', 'Format email tidak valid.'); ok = false; }
+      if (!data.email && !data.email_kemensos) { salahkan('email', 'Isi email Google atau Email Akun Kemensos.'); salahkan('email_kemensos', 'Isi email Google atau Email Akun Kemensos.'); ok = false; }
+      else if (data.email && !emailValid(data.email)) { salahkan('email', 'Format email tidak valid.'); ok = false; }
       if (data.email_kemensos && !emailValid(data.email_kemensos)) { salahkan('email_kemensos', 'Format email tidak valid.'); ok = false; }
       if (!ok) return form.querySelector('.field.salah input')?.focus();
 
@@ -227,7 +229,8 @@ export async function render(el, { query, segarkanSesi }) {
       try {
         await api.simpanPengguna(data);
         hapusCache('pengguna');
-        toast(baru ? `${data.nama} ditambahkan. Email ini sekarang dapat masuk dengan Google.` : `Data ${data.nama} diperbarui.`, 'sukses');
+        const cara = [data.email && 'Masuk dengan Google', data.email_kemensos && 'Masuk dengan Akun Kemensos'].filter(Boolean).join(' dan ');
+        toast(baru ? `${data.nama} ditambahkan. Sekarang dapat ${cara}.` : `Data ${data.nama} diperbarui.`, 'sukses');
         m.tutup();
         if (data.id && data.id === state.sesi?.pengguna?.id) segarkanSesi?.();
         muatKpi(true); muatTabel(true);
@@ -242,20 +245,48 @@ export async function render(el, { query, segarkanSesi }) {
     });
   }
 
+  const emailDari = (u) => [u.email, u.email_kemensos].filter(Boolean).join(' / ') || '—';
   async function ubahStatus(id, aktif) {
     const u = (tabel._baris || []).find((x) => x.id === id);
     if (!u) return;
-    const j = await konfirmasi(aktif
-      ? { judul: 'Aktifkan akun?', pesan: `${u.nama} (${u.email}) akan dapat masuk kembali dengan Google.`, label: 'Aktifkan', ikonNama: 'user-check' }
-      : { judul: 'Nonaktifkan akun?', pesan: `${u.nama} (${u.email}) tidak akan bisa masuk dan seluruh data langsung tertutup baginya. Riwayatnya tetap tersimpan.`,
-          label: 'Nonaktifkan', bahaya: true, ikonNama: 'user-x', alasan: { label: 'Alasan penonaktifan', wajib: true, placeholder: 'Contoh: pindah tugas, pensiun, akun ganda' } });
-    if (!j.ok) return;
-    try {
-      await api.aturStatusPengguna(id, aktif, j.alasan || null);
-      hapusCache('pengguna');
-      toast(aktif ? `${u.nama} diaktifkan kembali.` : `${u.nama} dinonaktifkan.`, 'sukses');
-      muatKpi(true); muatTabel(true);
-    } catch (e) { toast(pesanGalat(e), 'galat'); }
+    if (aktif) {
+      const j = await konfirmasi({ judul: 'Aktifkan akun?', pesan: `${u.nama} (${emailDari(u)}) akan dapat masuk kembali.`, label: 'Aktifkan', ikonNama: 'user-check' });
+      if (!j.ok) return;
+      try { await api.aturStatusPengguna(id, true, null); hapusCache('pengguna'); toast(`${u.nama} diaktifkan kembali.`, 'sukses'); muatKpi(true); muatTabel(true); }
+      catch (e) { toast(pesanGalat(e), 'galat'); }
+      return;
+    }
+    return bukaHentikan(u, u.aktif ? 'nonaktif' : 'hapus');
+  }
+  // v2.14.0: saat menonaktifkan, Super Admin memilih: nonaktifkan saja (bisa diaktifkan lagi) atau hapus permanen
+  function bukaHentikan(u, awal = 'nonaktif') {
+    const m = bukaModal({ judul: u.aktif ? 'Nonaktifkan atau hapus akun?' : 'Hapus akun permanen?', ukuran: 'kecil',
+      isi: String(html`<p style="margin-top:0"><b>${u.nama}</b><br><small class="redup">${emailDari(u)}</small></p>
+        <div class="pilihan" style="--kol:1">
+          ${u.aktif ? html`<label><input type="radio" name="cara" value="nonaktif" ${awal === 'nonaktif' ? raw('checked') : ''}><span><b>Nonaktifkan saja</b><small>Tidak bisa masuk, tetapi akunnya tetap ada dan bisa diaktifkan kembali kapan saja.</small></span></label>` : ''}
+          <label><input type="radio" name="cara" value="hapus" ${awal === 'hapus' || !u.aktif ? raw('checked') : ''}><span><b>Hapus permanen</b><small>Akun dihapus dan tidak bisa dikembalikan. Penugasan Supermonev orang ini dilepas, tugas pribadinya dihapus. Nama di isian Supermonev dan Log Aktivitas tetap tersimpan.</small></span></label>
+        </div>
+        <div class="field" style="margin-top:14px"><label class="label" for="h-alasan">Alasan<span class="wajib">*</span></label>
+          <input id="h-alasan" class="input" placeholder="Contoh: pindah tugas, pensiun, akun ganda" autocomplete="off"><div class="err" hidden></div></div>`),
+      kaki: String(html`<button type="button" class="btn btn-ghost" data-batal>Batal</button><button type="button" class="btn btn-danger" data-lanjut-h>${raw(ikon('user-x', 18))} Lanjutkan</button>`) });
+    const tombol = m.el.querySelector('[data-lanjut-h]');
+    const atur = () => { const h = m.el.querySelector('input[name="cara"]:checked')?.value === 'hapus'; tombol.innerHTML = String(html`${raw(ikon(h ? 'trash' : 'user-x', 18))} ${h ? 'Hapus permanen' : 'Nonaktifkan'}`); };
+    m.el.addEventListener('change', atur); atur();
+    tombol.onclick = async (e) => {
+      const alasan = m.el.querySelector('#h-alasan').value.trim(), hapus = m.el.querySelector('input[name="cara"]:checked')?.value === 'hapus';
+      if (!alasan) { const er = m.el.querySelector('.err'); er.hidden = false; er.textContent = 'Alasan wajib diisi.'; m.el.querySelector('#h-alasan').focus(); return; }
+      if (hapus) {
+        const k = await konfirmasi({ judul: 'Yakin hapus permanen?', pesan: `Akun ${u.nama} akan dihapus dan tidak dapat dikembalikan.`, label: 'Ya, hapus', bahaya: true, ikonNama: 'trash' });
+        if (!k.ok) return;
+      }
+      const pulih = tombolMuat(e.currentTarget);
+      try {
+        if (hapus) await api.hapusPengguna(u.id, alasan); else await api.aturStatusPengguna(u.id, false, alasan);
+        hapusCache('pengguna'); m.tutup();
+        toast(hapus ? `Akun ${u.nama} dihapus permanen.` : `${u.nama} dinonaktifkan.`, 'sukses');
+        muatKpi(true); muatTabel(true);
+      } catch (err) { pulih(); toast(pesanGalat(err), 'galat'); }
+    };
   }
 
   // ---------------------------------------------------------------- interaksi
@@ -278,6 +309,7 @@ export async function render(el, { query, segarkanSesi }) {
     if (t.matches('[data-ubah]')) return bukaForm((tabel._baris || []).find((x) => x.id === t.dataset.ubah));
     if (t.matches('[data-nonaktif]')) return ubahStatus(t.dataset.nonaktif, false);
     if (t.matches('[data-aktifkan]')) return ubahStatus(t.dataset.aktifkan, true);
+    if (t.matches('[data-hapus]')) { const u = (tabel._baris || []).find((x) => x.id === t.dataset.hapus); if (u) return bukaHentikan(u, 'hapus'); }
   });
 
   await Promise.all([muatPokja(), muatKpi(), muatTabel()]);

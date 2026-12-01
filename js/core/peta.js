@@ -76,14 +76,22 @@ export function klasifikasiPeta(nilai) {
  * Gambar peta ke dalam elemen. data: [{ kode_peta, provinsi, n }]. label: "LKS" / "Pendamping Lapangan".
  * gelap: true bila berada di pita gelap.
  */
-export async function gambarPeta(el, { data = [], label = 'Jumlah', gelap = true } = {}) {
+export async function gambarPeta(el, { data = [], label = 'Jumlah', gelap = true, kelas = null } = {}) {
   const peta = Object.fromEntries((data || []).filter((x) => x.kode_peta).map((x) => [String(x.kode_peta), x]));
-  const kl = klasifikasiPeta(Object.values(peta).map((x) => x.n));
+  // v2.14.0: "kelas" = penggolongan warna sendiri (mis. tingkat keberhasilan): { kategori: [{ warna, nama, ket }], kat(x) → indeks, tip(x) → teks }
+  const kl = kelas ? { ...kelas, kustom: true } : klasifikasiPeta(Object.values(peta).map((x) => x.n));
   const geo = await muatBerkasPeta();
   el.innerHTML = String(geo ? petaAsli(geo, peta, kl, label, gelap) : kartogram(peta, kl, label, gelap));
 }
 
 function legenda(peta, kl, label, gelap, jumlahProv) {
+  if (kl.kustom) {
+    const per = kl.kategori.map(() => 0);
+    Object.values(peta).forEach((x) => { per[kl.kat(x)]++; });
+    per[0] += Math.max(0, jumlahProv - Object.keys(peta).length);
+    return html`<ul class="peta-kategori ${gelap ? 'gelap' : ''}" aria-label="Keterangan warna peta">${[...kl.kategori.keys()].reverse().map((i) => html`<li class="${per[i] ? '' : 'kosong'}">
+      <i style="background:${kl.kategori[i].warna}"></i><span><b>${kl.kategori[i].nama}</b>${kl.kategori[i].ket ? html` <em>${kl.kategori[i].ket}</em>` : ''}</span><small>${angka(per[i])} provinsi</small></li>`)}</ul>`;
+  }
   const per = [0, 0, 0, 0, 0], daftar = Object.values(peta);
   daftar.forEach((x) => { if ((Number(x.n) || 0) > 0) per[kl.kat(x.n)]++; });
   per[0] = Math.max(0, jumlahProv - per.slice(1).reduce((a, b) => a + b, 0));
@@ -105,7 +113,9 @@ function petaAsli(geo, peta, kl, label, gelap) {
     return g.type === 'Polygon' ? g.coordinates.map(ring).join('') : g.coordinates.map((p) => p.map(ring).join('')).join('');
   };
   const pathAll = geo.features.filter((f) => f.geometry).map((f) => {
-    const id = idFitur(f), x = peta[id], n = Number(x?.n) || 0, c = kl.kat(n);
+    const id = idFitur(f), x = peta[id], n = Number(x?.n) || 0;
+    if (kl.kustom) { const c = x ? kl.kat(x) : 0; return { d: jalur(f.geometry), isi: kl.kategori[c].warna, tip: x ? kl.tip(x) : `${namaFitur(f)} — ${kl.kategori[0].nama}` }; }
+    const c = kl.kat(n);
     return { d: jalur(f.geometry), isi: KATEGORI_PETA[c].warna, tip: `${x?.provinsi || namaFitur(f)} — ${label}: ${angka(n)} · ${KATEGORI_PETA[c].nama}` };
   });
   return html`<div class="peta peta-3d ${gelap ? 'gelap' : ''}" data-tilt-peta>
@@ -124,13 +134,13 @@ function kartogram(peta, kl, label, gelap) {
   const gel = (hex, f) => { const v = parseInt(hex.slice(1), 16); return `rgb(${Math.min(255, Math.round(((v >> 16) & 255) * f))},${Math.min(255, Math.round(((v >> 8) & 255) * f))},${Math.min(255, Math.round((v & 255) * f))})`; };
   const urut = [...UBIN].sort((a, b) => a[3] - b[3] || a[2] - b[2]);
   const ubin = urut.map(([id, sing, c, r]) => {
-    const x = peta[id], n = Number(x?.n) || 0, kt = kl.kat(n), h = n ? Math.max(6, (n / maks) * hMaks) : 2;
-    const warna = KATEGORI_PETA[kt].warna;
+    const x = peta[id], n = Number(x?.n) || 0, kt = kl.kustom ? (x ? kl.kat(x) : 0) : kl.kat(n), h = n ? Math.max(6, (n / maks) * hMaks) : 2;
+    const warna = (kl.kustom ? kl.kategori : KATEGORI_PETA)[kt].warna;
     const [ax0, ay0] = P(c, r), [bx, by] = P(c + s, r), [cx, cy] = P(c + s, r + s), [dx, dy] = P(c, r + s);
     const atas = `M${ax0},${ay0 - h} L${bx},${by - h} L${cx},${cy - h} L${dx},${dy - h} Z`;
     const depan = `M${dx},${dy} L${cx},${cy} L${cx},${cy - h} L${dx},${dy - h} Z`;
     const kanan = `M${bx},${by} L${cx},${cy} L${cx},${cy - h} L${bx},${by - h} Z`;
-    const tip = `${x?.provinsi || sing} — ${label}: ${angka(n)} · ${KATEGORI_PETA[kt].nama}`;
+    const tip = kl.kustom ? (x ? kl.tip(x) : `${sing} — ${kl.kategori[0].nama}`) : `${x?.provinsi || sing} — ${label}: ${angka(n)} · ${KATEGORI_PETA[kt].nama}`;
     return html`<g class="ubin3d ${n ? 'isi' : ''}" tabindex="0" data-tip="${tip}" style="--i:${c + r}"><title>${tip}</title>
       <path d="${kanan}" fill="${gel(warna, 0.66)}"></path>
       <path d="${depan}" fill="${gel(warna, 0.82)}"></path>

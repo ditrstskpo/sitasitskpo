@@ -575,7 +575,7 @@ function pmStatus(f = {}) {
     const b = bnba(id);
     if (!b || (f.pokja && b.pokja_id !== f.pokja) || (f.provinsi && (b.dom_provinsi || b.ktp_provinsi) !== f.provinsi)) continue;
     const pl = terakhir.get(id);
-    out.push({ klaster: b.klaster_ppks || 'Belum diisi', jenis: LABEL_JENIS[b.jenis_bantuan] || b.jenis_bantuan || 'Belum diisi', jk: b.jenis_kelamin || 'Belum diisi',
+    out.push({ bnba_id: id, klaster: b.klaster_ppks || 'Belum diisi', jenis: LABEL_JENIS[b.jenis_bantuan] || b.jenis_bantuan || 'Belum diisi', jk: b.jenis_kelamin || 'Belum diisi',
       umur_ord: umurOrd(b.tgl_lahir), asal: b.ktp_provinsi || 'Belum diisi', st: pl == null ? 'belum' : pm - pl <= 1 ? 'lanjut' : 'berhenti' });
   }
   return out;
@@ -589,10 +589,47 @@ export async function smvKlasterPm(f = {}) {
   await jeda(120); siapkan(); butuhPeg();
   return kelompokSt(pmStatus(f).filter((r) => !f.klaster || r.klaster === f.klaster), (r) => r.klaster);
 }
+// v2.14.0: hasil terverifikasi TERAKHIR setiap PM (meniru app.smv_hasil_akhir)
+function hasilAkhir() {
+  const m = new Map();
+  d().supermonev.filter((s) => s.status === 'terverifikasi').forEach((s) => { const x = m.get(s.bnba_id); if (!x || s.putaran > x.putaran) m.set(s.bnba_id, s); });
+  return m;
+}
+const URUT_KLASTER = ['BWBLP Umum', 'BWBLP Eks Napiter', 'Gelandangan', 'Pengemis', 'Pemulung', 'KPO', 'PMIB', 'Eks WTS', 'KTK'];
+// v2.14.0: keberhasilan dibanding PM yang SUDAH DISALURKAN (cair, jenis bantuan dimonitor) — per provinsi & per klaster
+export async function smvKeberhasilan(f = {}) {
+  await jeda(120); siapkan(); butuhPeg();
+  const ha = hasilAkhir(), jb = cfg().jenis_bantuan;
+  const x = d().bnba.filter((b) => b.status_verifikasi === 'terverifikasi' && statusCair(b.usulan_id) === 'cair' && jb.includes(b.jenis_bantuan)
+    && (!f.pokja || b.pokja_id === f.pokja) && (!f.provinsi || (b.dom_provinsi || b.ktp_provinsi) === f.provinsi) && (!f.klaster || b.klaster_ppks === f.klaster))
+    .map((b) => ({ klaster: b.klaster_ppks || 'Belum diisi', prov: b.dom_provinsi || b.ktp_provinsi || null, hasil: ha.get(b.id)?.hasil || null }));
+  const kel = (rows, kunci) => {
+    const m = new Map();
+    rows.forEach((r) => { const k = kunci(r); if (k == null) return; const o = m.get(k) || { k, n: 0, dn: 0, bh: 0, bc: 0, pd: 0, tb: 0 }; o.n++; if (r.hasil) o.dn++;
+      if (r.hasil === 'berhasil') o.bh++; if (r.hasil === 'berhasil_catatan') o.bc++; if (r.hasil === 'perlu_pendampingan') o.pd++; if (r.hasil === 'tidak_berhasil') o.tb++; m.set(k, o); });
+    return [...m.values()];
+  };
+  const pr = (o) => bulat1(((o.bh + o.bc) / o.n) * 100);
+  return {
+    disalur: x.length, dinilai: x.filter((r) => r.hasil).length, berhasil: x.filter((r) => ['berhasil', 'berhasil_catatan'].includes(r.hasil)).length,
+    per_klaster: kel(x, (r) => r.klaster).sort((a, b) => ((URUT_KLASTER.indexOf(a.k) + 1) || 99) - ((URUT_KLASTER.indexOf(b.k) + 1) || 99) || a.k.localeCompare(b.k))
+      .map((o) => ({ label: o.k, disalur: o.n, dinilai: o.dn, berhasil: o.bh, catatan: o.bc, pendampingan: o.pd, tidak: o.tb, belum: o.n - o.dn, persen: pr(o) })),
+    per_provinsi: kel(x, (r) => r.prov).sort((a, b) => (b.bh + b.bc) / b.n - (a.bh + a.bc) / a.n || b.n - a.n || a.k.localeCompare(b.k))
+      .map((o) => ({ provinsi: o.k, kode_peta: PROV_KODE[o.k] || null, disalur: o.n, dinilai: o.dn, berhasil: o.bh + o.bc,
+        berhasil_murni: o.bh, catatan: o.bc, pendampingan: o.pd, tidak: o.tb, belum: o.n - o.dn, persen: pr(o) })),
+  };
+}
 export async function smvRincianKlaster(klaster, f = {}) {
   await jeda(120); siapkan(); butuhPeg();
-  const s = pmStatus(f).filter((r) => r.klaster === klaster);
+  const s = pmStatus(f).filter((r) => r.klaster === klaster), ha = hasilAkhir();
+  const pm = s.map((r) => { const b = bnba(r.bnba_id), h = ha.get(r.bnba_id);
+    return { bnba_id: r.bnba_id, nama: b.nama, nik: b.nik, kabkota: b.dom_kabkota || b.ktp_kabkota || null, provinsi: b.dom_provinsi || b.ktp_provinsi || null, pokja: I.pokjaById(b.pokja_id)?.nama_pendek,
+      hasil: h?.hasil || null, st: r.st, putaran: h?.putaran ?? null, label_putaran: h ? labelPut(h.putaran) : null, tgl_kunjungan: h?.tgl_kunjungan || null }; })
+    .sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
+  const nh = (k) => pm.filter((x) => x.hasil === k).length;
   return { klaster, total: s.length, status: { lanjut: s.filter((r) => r.st === 'lanjut').length, berhenti: s.filter((r) => r.st === 'berhenti').length, belum: s.filter((r) => r.st === 'belum').length },
+    hasil: { berhasil: nh('berhasil'), berhasil_catatan: nh('berhasil_catatan'), perlu_pendampingan: nh('perlu_pendampingan'), tidak_berhasil: nh('tidak_berhasil'), belum: pm.filter((x) => !x.hasil).length },
+    pm,
     jenis_bantuan: kelompokSt(s, (r) => r.jenis), jenis_kelamin: kelompokSt(s, (r) => r.jk),
     kelompok_umur: kelompokSt(s, (r) => LABEL_UMUR[r.umur_ord], (r) => r.umur_ord), asal_ktp: kelompokSt(s, (r) => r.asal) };
 }

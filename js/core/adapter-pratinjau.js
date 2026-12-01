@@ -3,7 +3,7 @@
 // agar tampilan dan alur bisa dicoba sebelum Supabase dipasang.
 // Semua nama selain akun awal PRD adalah FIKTIF.
 import { tunggu } from './util.js';
-import { barisEkspor, jenisDariKategori, totalRincian, kolomKurang } from './bnba.js';
+import { barisEkspor, jenisDariKategori, totalRincian, kolomKurang, MAK } from './bnba.js';
 /** Ringkasan teks rincian barang (cermin app.hitung_rincian): "Beras (10 kg); Telur (2 kg)". */
 const ringkasRincian = (items) => items.map((i) => `${i.nama} (${String(i.jumlah || '') || '1'}${i.satuan ? ' ' + i.satuan : ''})`).join('; ');
 import { unggahKonteksP, hapusBerkasKonteksP, berkasTerlihatP, fotoContoh, siapkanT34 } from './pratinjau-t34.js';
@@ -127,7 +127,7 @@ function label(p = sayaAktif()) {
 function log(aksi, tabel, record_id, ringkasan, perubahan = null, alasan = null) {
   const p = saya();
   db.audit_log.unshift({
-    id: ++db.urut_log, waktu: sekarang(), pengguna_id: p?.id || null, pengguna_email: p?.email || null, pengguna_nama: p?.nama || null,
+    id: ++db.urut_log, waktu: sekarang(), pengguna_id: p?.id || null, pengguna_email: p?.email || p?.email_kemensos || null, pengguna_nama: p?.nama || null,
     sebagai: label(), aksi, tabel, record_id, ringkasan, perubahan, alasan,
   });
   if (db.audit_log.length > 2000) db.audit_log.length = 2000;
@@ -185,7 +185,7 @@ export async function sesiSaya(login = false) {
   if (!a) return { status: 'tanpa_sesi' };
   const p = saya();
   if (!p) return { status: 'tidak_terdaftar', email: a.email };
-  if (!p.aktif) return { status: 'nonaktif', email: p.email };
+  if (!p.aktif) return { status: 'nonaktif', email: p.email || p.email_kemensos };
   if (!p.auth_id) { p.auth_id = 'tertaut'; kirimNotif(p.id, 'sukses', 'Akun Anda sudah aktif', 'Selamat datang di SITASI TSKPO. Menu yang tampil menyesuaikan peran dan Pokja Anda.', '#/beranda'); }
   p.login_terakhir = sekarang();
   if (login) log('LOGIN', 'pengguna', p.id, 'Masuk ke SITASI TSKPO');
@@ -198,7 +198,7 @@ export async function sesiSaya(login = false) {
     : [];
   return {
     status: 'aktif',
-    pengguna: { id: p.id, email: p.email, nama: p.nama, nip: p.nip, no_hp: p.no_hp, jenis_akses: p.jenis_akses, juga_supermonev: !!p.juga_supermonev, peran_sistem: p.peran_sistem, super_admin_slot: p.super_admin_slot, simulasi: p.simulasi },
+    pengguna: { id: p.id, email: p.email || p.email_kemensos, email_kemensos: p.email_kemensos || null, nama: p.nama, nip: p.nip, no_hp: p.no_hp, jenis_akses: p.jenis_akses, juga_supermonev: !!p.juga_supermonev, peran_sistem: p.peran_sistem, super_admin_slot: p.super_admin_slot, simulasi: p.simulasi },
     pokja_asli: asli,
     efektif: { peran: peran(p), label: label(p), simulasi: !!p.simulasi, pokja: ef, juga_supermonev: !!p.juga_supermonev && p.jenis_akses === 'pegawai' && !p.simulasi },
     simulasi_tautan: tautan,
@@ -276,8 +276,9 @@ export async function simpanPengguna(d) {
   const email = String(d.email || '').trim().toLowerCase();
   const nama = String(d.nama || '').trim();
   if (!nama) throw galat('Nama wajib diisi.');
-  if (!email) throw galat('Email wajib diisi.');
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw galat('Format email tidak valid: ' + email);
+  // v2.14.0: email Google tidak wajib — cukup salah satu (email Google atau Email Akun Kemensos)
+  if (!email && !String(d.email_kemensos || '').trim()) throw galat('Isi minimal satu email: email Google atau Email Akun Kemensos.');
+  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw galat('Format email tidak valid: ' + email);
   const jenis = ['petugas_supermonev', 'petugas_bank'].includes(d.jenis_akses) ? d.jenis_akses : 'pegawai';
   let peranSistem = jenis !== 'pegawai' ? null : (d.peran_sistem || null);
   const jugaSmv = jenis === 'pegawai' && !!d.juga_supermonev;
@@ -285,11 +286,11 @@ export async function simpanPengguna(d) {
   const lama = d.id ? db.pengguna.find((u) => u.id === d.id) : null;
   if (d.id && !lama) throw galat('Pengguna tidak ditemukan.');
   if (lama && lama.id === sayaAktif().id && !aktif) throw galat('Anda tidak dapat menonaktifkan akun Anda sendiri.');
-  let emailKmn = String(d.email_kemensos || '').trim().toLowerCase(); if (emailKmn === email) emailKmn = '';
+  let emailKmn = String(d.email_kemensos || '').trim().toLowerCase(); if (email && emailKmn === email) emailKmn = '';
   if (emailKmn && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(emailKmn)) throw galat('Format Email Akun Kemensos tidak benar.');
-  if (db.pengguna.some((u) => u.email === email && u.id !== d.id)) throw galat(`Email ${email} sudah terdaftar.`);
+  if (email && db.pengguna.some((u) => u.email === email && u.id !== d.id)) throw galat(`Email ${email} sudah terdaftar.`);
   if (emailKmn && db.pengguna.some((u) => u.id !== d.id && (u.email === emailKmn || u.email_kemensos === emailKmn))) throw galat(`Email ${emailKmn} sudah dipakai pengguna lain.`);
-  if (db.pengguna.some((u) => u.id !== d.id && u.email_kemensos === email)) throw galat(`Email ${email} sudah dipakai pengguna lain sebagai Email Akun Kemensos.`);
+  if (email && db.pengguna.some((u) => u.id !== d.id && u.email_kemensos === email)) throw galat(`Email ${email} sudah dipakai pengguna lain sebagai Email Akun Kemensos.`);
   const saLain = db.pengguna.filter((u) => u.peran_sistem === 'super_admin' && u.aktif && u.id !== d.id);
   if (peranSistem === 'super_admin' && aktif && saLain.length >= 2) throw galat('Maksimal 2 Super Admin aktif. Nonaktifkan atau turunkan salah satu Super Admin lebih dulu.');
   if (lama?.peran_sistem === 'super_admin' && lama.aktif && !(peranSistem === 'super_admin' && aktif) && saLain.length === 0)
@@ -297,8 +298,8 @@ export async function simpanPengguna(d) {
 
   const u = lama || { id: 'pg-' + uid().slice(0, 8), auth_id: null, login_terakhir: null, simulasi: null, dibuat_pada: sekarang() };
   const sebelum = lama ? salin(lama) : null;
-  Object.assign(u, { email, email_kemensos: emailKmn || null, nama, nip: d.nip?.trim() || null, no_hp: d.no_hp?.trim() || null, jenis_akses: jenis, juga_supermonev: jugaSmv, peran_sistem: peranSistem, aktif, catatan: d.catatan?.trim() || null });
-  if (lama && sebelum.email !== email) { u.auth_id = null; u.simulasi = null; }
+  Object.assign(u, { email: email || null, email_kemensos: emailKmn || null, nama, nip: d.nip?.trim() || null, no_hp: d.no_hp?.trim() || null, jenis_akses: jenis, juga_supermonev: jugaSmv, peran_sistem: peranSistem, aktif, catatan: d.catatan?.trim() || null });
+  if (lama && (sebelum.email || null) !== (email || null)) { u.auth_id = null; u.simulasi = null; }
   if (u.peran_sistem !== 'super_admin' || !u.aktif) { u.simulasi = null; u.super_admin_slot = null; }
   else if (!u.super_admin_slot || saLain.some((x) => x.super_admin_slot === u.super_admin_slot)) u.super_admin_slot = saLain.some((x) => x.super_admin_slot === 1) ? 2 : 1;
   if (!lama) db.pengguna.push(u);
@@ -314,6 +315,28 @@ export async function simpanPengguna(d) {
   log(lama ? 'UPDATE' : 'INSERT', 'pengguna', u.id, null, lama ? ubah : salin(u), d.alasan || null);
   simpan();
   return salin(u);
+}
+// v2.14.0: hapus akun permanen (Super Admin). Penugasan Supermonev dilepas, nama petugas di isian tetap.
+export async function hapusPengguna(id, alasan) {
+  await tunggu(220);
+  if (!isSA()) throw galat('Hanya Super Admin yang dapat menghapus pengguna.', '42501');
+  if (id === sayaAktif().id) throw galat('Anda tidak dapat menghapus akun Anda sendiri.');
+  if (!String(alasan || '').trim()) throw galat('Alasan wajib diisi saat menghapus akun.');
+  const u = db.pengguna.find((x) => x.id === id);
+  if (!u) throw galat('Pengguna tidak ditemukan.');
+  if (u.peran_sistem === 'super_admin' && u.aktif && !db.pengguna.some((x) => x.peran_sistem === 'super_admin' && x.aktif && x.id !== id))
+    throw galat('Super Admin terakhir tidak dapat dihapus. Tambahkan Super Admin lain lebih dulu.');
+  const nSmv = (db.smv_tugas || []).filter((t) => t.petugas_id === id).length;
+  db.smv_tugas = (db.smv_tugas || []).filter((t) => t.petugas_id !== id);
+  db.supermonev = (db.supermonev || []).filter((x) => !(x.petugas_id === id && x.status === 'draft'));
+  (db.supermonev || []).forEach((x) => { if (x.petugas_id === id) x.petugas_id = null; });
+  const nTugas = (db.tugas || []).filter((t) => t.ditugaskan_ke === id).length;
+  if (db.tugas) db.tugas = db.tugas.filter((t) => t.ditugaskan_ke !== id);
+  db.pengguna_pokja = db.pengguna_pokja.filter((x) => x.pengguna_id !== id);
+  db.pengguna = db.pengguna.filter((x) => x.id !== id);
+  log('HAPUS_PENGGUNA', 'pengguna', id, `Menghapus akun ${u.nama} (${u.email || u.email_kemensos || '-'})`, { penugasan_smv_dilepas: nSmv, tugas_dihapus: nTugas }, alasan);
+  simpan();
+  return { ok: true, nama: u.nama, penugasan_smv_dilepas: nSmv, tugas_dihapus: nTugas };
 }
 export async function aturStatusPengguna(id, aktif, alasan = null) {
   await tunggu(200);
@@ -504,7 +527,8 @@ function bolehTahapP(pokjaId, t) {
 }
 const JENIS_L = ['draft_sk', 'nota_dinas', 'sk_final'];
 const bolehLanjutan = (u) => isSA() || diPokja('TU') || idsPokja().includes(u.pokja_id);
-const bolehPenuhP = (pokjaId) => isSA() || diPokja('KEUANGAN') || idsPokja().includes(pokjaId);
+// v2.14.0: data sensitif PM terbuka bagi semua pegawai Direktorat (tetap tercatat di audit log)
+const bolehPenuhP = () => isPeg();
 const usulanTerlihat = (u) => isPeg() && (!['draft', 'menunggu', 'perlu_perbaikan'].includes(u.status) || isSA() || idsPokja().includes(u.pokja_id));
 const bnbaTerlihat = (b) => isPeg() && (b.status_verifikasi === 'terverifikasi' || isSA() || idsPokja().includes(b.pokja_id));
 const ambilU = (id) => { const u = db.usulan.find((x) => x.id === id); if (!u) throw galat('Usulan tidak ditemukan.'); return u; };
@@ -1089,9 +1113,11 @@ export async function rekapPencairan(f = {}) {
     const nilai = b.reduce((a, x) => a + (Number(x.nilai_bantuan) || 0), 0);
     const nil = (j) => b.filter((x) => x.jenis_bantuan === j).reduce((a, x) => a + (Number(x.nilai_bantuan) || 0), 0);
     const koreksi = Object.fromEntries(Object.entries(kor).filter(([kk]) => !kk.startsWith('_')));
+    // v2.14.0: URAIAN = keterangan kode MAK (Bansos Uang / Bansos Barang), bukan rincian barang
+    const mak = koreksi.mak || b.map((x) => x.mak).filter(Boolean).sort()[0] || (b.every((x) => x.uraian === 'BANSOS BARANG') ? '571112' : '571111');
     return { usulan_id: u.id, no_register: u.no_register, judul: u.judul, pokja_id: u.pokja_id, status: u.status, tahap_aktif: u.tahap_aktif,
-      mak: koreksi.mak || (b.every((x) => x.uraian === 'BANSOS BARANG') ? '571112' : '571111'), nama_pengusul: koreksi.nama || k.nama_pendek,
-      uraian: koreksi.uraian || [...new Set(b.map((x) => x.rincian_barang || x.uraian))].join('; '), kota_kab: koreksi.kota_kab || [...new Set(b.map((x) => x.kota_kab_penyaluran))].join(', '),
+      mak, nama_pengusul: koreksi.nama || k.nama_pendek,
+      uraian: koreksi.uraian || MAK[mak] || [...new Set(b.map((x) => x.rincian_barang || x.uraian))].join('; '), kota_kab: koreksi.kota_kab || [...new Set(b.map((x) => x.kota_kab_penyaluran))].join(', '),
       kwu: hit('KWU'), phl: hit('PHL'), pemulangan: hit('PEMULANGAN'), nilai_bantuan: koreksi.nilai_bantuan ? Number(koreksi.nilai_bantuan) : nilai, nilai_bantuan_hitung: nilai,
       no_sk: u.no_sk, tgl_sk: u.tgl_sk, sp2d: koreksi.sp2d || [...new Set(b.map((x) => x.no_sp2d).filter(Boolean))].join(', ') || null,
       tgl_sp2d: b.map((x) => x.tgl_sp2d).filter(Boolean).sort()[0] || null, bulan_sp2d: [...new Set(b.map((x) => x.bulan_sp2d).filter(Boolean))].join(', ') || null,

@@ -29,6 +29,7 @@ export async function adaSesiAuth() {
 }
 export async function masukGoogle() {
   sessionStorage.setItem('sitasi:baru-login', '1');
+  try { localStorage.setItem('sitasi:baru-login-waktu', String(Date.now())); } catch {}
   const { error } = await sb.auth.signInWithOAuth({
     provider: 'google',
     options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: 'select_account' } },
@@ -124,6 +125,7 @@ export async function daftarPengguna({ q = '', pokja = '', peran = '', status = 
 export const ringkasanPengguna = () => rpc('ringkasan_pengguna');
 export const simpanPengguna = (data) => rpc('simpan_pengguna', { p_data: data });
 export const aturStatusPengguna = (id, aktif, alasan = null) => rpc('atur_status_pengguna', { p_id: id, p_aktif: aktif, p_alasan: alasan });
+export const hapusPengguna = (id, alasan) => rpc('hapus_pengguna', { p_id: id, p_alasan: alasan });
 
 // ---------------------------------------------------------------- pengumuman
 const KOLOM_PENGUMUMAN = 'id,judul,isi,tingkat,sasaran,aktif,mulai,selesai,dibuat_pada,diubah_pada';
@@ -524,6 +526,8 @@ export const smvRiwayatPm = (bnba) => rpc('smv_riwayat_pm', { p_bnba: bnba });
 export const smvDashboard = (f = {}) => rpc('smv_dashboard', { p_filter: f });
 export const smvKlasterPm = (f = {}) => rpc('smv_klaster_pm', { p_filter: f });
 export const smvRincianKlaster = (klaster, f = {}) => rpc('smv_rincian_klaster', { p_klaster: klaster, p_filter: f });
+// v2.14.0: keberhasilan dibanding PM yang sudah disalurkan, per provinsi & per klaster
+export const smvKeberhasilan = (f = {}) => rpc('smv_keberhasilan', { p_filter: f });
 export const smvEkspor = (f = {}) => rpc('smv_ekspor', { p_filter: f });
 export const aturSupermonev = (cfg) => rpc('atur_supermonev', { p_cfg: cfg });
 export const belanjaDaftar = (f = {}) => rpc('belanja_daftar', { p_filter: f });

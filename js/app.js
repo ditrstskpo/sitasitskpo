@@ -45,6 +45,7 @@ const RUTE = {
   '/keuangan/koreksi-rekap': { judul: 'Rekap SP2D & Koreksi', muat: () => import('./pages/rekap.js'), izin: (s) => P.isSuperAdmin(s) || P.diPokja(s, 'KEUANGAN') },
   '/rekap-pencairan': { judul: 'Rekap Data Pencairan', muat: () => import('./pages/rekap.js'), izin: P.isPegawai },
   '/master-bnba': { judul: 'Master BNBA', muat: () => import('./pages/master-bnba.js'), izin: P.isPegawai },
+  '/profil-pm': { judul: 'Profil PM', muat: () => import('./pages/profil-pm.js'), izin: P.isPegawai },
   '/rekonsiliasi': { judul: 'Rekonsiliasi Pencairan', muat: () => import('./pages/rekonsiliasi.js'), izin: P.isPegawai },
   // Tahap 3 — dashboard & data pendukung
   '/data-lks': { judul: 'Data LKS', muat: () => import('./pages/data-lks.js'), izin: P.isPegawai },
@@ -216,8 +217,15 @@ async function mulai() {
   });
 
   const prm = new URLSearchParams(location.search);
-  const kembali = prm.has('code') || prm.has('error') || prm.has('pratinjau');
+  const adaKode = prm.has('code');
+  const kembali = adaKode || prm.has('error') || prm.has('pratinjau');
   const galatOAuth = prm.get('error_description') || prm.get('error');
+  // v2.14.0: tanda "baru masuk" juga disimpan di localStorage (bertahan bila Google membuka tab/jendela baru),
+  // sehingga setelah kembali dari Google pengguna langsung masuk ke halaman kerja, bukan ke halaman depan.
+  let baruLogin = sessionStorage.getItem('sitasi:baru-login') === '1';
+  try { const t = Number(localStorage.getItem('sitasi:baru-login-waktu') || 0); if (t && Date.now() - t < 15 * 60_000) baruLogin = true; } catch {}
+  const teksBoot = (t) => { const x = document.querySelector('#app .boot span'); if (x) x.textContent = t; };
+  if ((baruLogin || adaKode) && !galatOAuth) teksBoot('Menyambungkan akun Anda…');
 
   // tampilkan dari sesi tersimpan lebih dulu (instan), lalu validasi ulang
   const tersimpan = !kembali ? sesiTersimpan() : null;
@@ -226,26 +234,34 @@ async function mulai() {
   try { await siapkanApi(); } catch (e) { return tampilGalatFatal(e); }
 
   if (kembali) history.replaceState(null, '', location.pathname + location.hash);
+  const bersihTanda = () => { sessionStorage.removeItem('sitasi:baru-login'); try { localStorage.removeItem('sitasi:baru-login-waktu'); } catch {} };
   if (galatOAuth) {
-    sessionStorage.removeItem('sitasi:baru-login');
+    bersihTanda();
     toast(galatOAuth.replace(/\+/g, ' '), 'galat', 'Gagal masuk dengan Google');
     location.hash = '#/masuk';
-  }
-
-  if (sessionStorage.getItem('sitasi:baru-login') === '1') {
-    sessionStorage.removeItem('sitasi:baru-login');
+  } else if (baruLogin || adaKode) {
+    bersihTanda();
     try {
       const s = (await api.adaSesiAuth()) ? await muatSesi({ login: true }) : null;
       if (s) {
         location.hash = P.isSuperAdminAsli(s) ? '#/pilih-peran' : '#' + P.halamanAwal(s);
         toast(`Selamat datang, ${s.pengguna.nama}.`, 'sukses');
+      } else if (adaKode && !location.hash.startsWith('#/akses-ditolak')) {
+        toast('Proses masuk dengan Google belum selesai. Silakan tekan "Masuk dengan Google" sekali lagi.', 'peringatan');
+        location.hash = '#/masuk';
       }
-    } catch (e) { toast(pesanGalat(e), 'galat'); }
+    } catch (e) { toast(pesanGalat(e), 'galat'); location.hash = '#/masuk'; }
   } else if (tersimpan) {
     muatSesi().catch(() => {});
   } else if (!location.hash || location.hash === '#/' || location.hash === '#/masuk') {
-    // sudah pernah masuk di tab lain? langsung ke halaman kerja
-    api.adaSesiAuth().then((ada) => ada && muatSesi().then((s) => s && pergi(P.halamanAwal(s)))).catch(() => {});
+    // sudah pernah masuk (sesi Supabase masih ada): langsung ke halaman kerja tanpa menampilkan halaman depan dulu
+    try {
+      if (await api.adaSesiAuth()) {
+        teksBoot('Membuka halaman kerja…');
+        const s = await muatSesi();
+        if (s) location.hash = '#' + P.halamanAwal(s);
+      }
+    } catch {}
   }
 
   window.addEventListener('hashchange', navigasi);

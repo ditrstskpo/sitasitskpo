@@ -126,7 +126,8 @@ export function bolehTahap(s, pokjaId, tahap) {
   if (TAHAP_KEU.includes(tahap)) return P.diPokja(s, 'KEUANGAN');
   return false;
 }
-export const bolehPenuh = (s, pokjaId) => P.isSuperAdmin(s) || P.diPokja(s, 'KEUANGAN') || P.pokjaEfektif(s).some((p) => p.id === pokjaId);
+// v2.14.0: semua pegawai Direktorat (Super Admin, Direktur, pegawai semua Pokja) boleh membuka data sensitif PM; setiap pembukaan tercatat
+export const bolehPenuh = (s) => P.isPegawai(s);
 
 export function chipTahap(no, { label = true, kecil = false } = {}) {
   const t = infoTahap(no);

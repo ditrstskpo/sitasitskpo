@@ -23,7 +23,7 @@ export async function render(el, { sesi: s, query }) {
         ${P.isSuperAdmin(s) ? html`<a class="btn btn-primary" href="#/pengaturan/log-aktivitas">${raw(ikon('shield', 18))} Audit Log Akses PM</a>` : ''}`) })}
     <div data-kpi><div class="kpi-row" style="--kolom:5">${[1, 2, 3, 4, 5].map(() => html`<div class="skel" style="height:148px;border-radius:20px"></div>`)}</div></div>
     <div class="info-card" style="margin-bottom:16px">${raw(ikon('shield', 20, 'ik'))}<span><b>Kode etik &amp; perlindungan data pribadi:</b> NIK ditampilkan penuh untuk identifikasi aparatur Dit. RSTSKPO.
-      Nomor rekening, nama ibu kandung, No. KK, dan alamat lengkap disamarkan otomatis. Setiap ekspor dan pembukaan data lengkap tercatat di log audit.</span></div>
+      No. KK, nama ibu kandung, alamat, dan rekening disamarkan di daftar ini, dan terbuka lengkap di Detail PM untuk pegawai Direktorat. Setiap ekspor dan pembukaan data lengkap tercatat di log audit.</span></div>
     <section class="card filter-card" style="margin-bottom:16px">
       <div class="filter-head">${raw(ikon('sliders', 20))}<b>Parameter Penyaringan Data Lintas Pokja</b></div>
       <div class="filter-grid">

@@ -73,7 +73,7 @@ const TANYA = [
   ['Internet putus saat mengisi formulir.', 'Tekan "Simpan Draft" bila sempat. Bila tidak, isian di layar tetap ada selama halaman tidak ditutup; tekan simpan lagi setelah internet kembali. Titik di bilah atas berubah hijau saat tersambung.'],
   ['Kenapa hasil Supermonev "Belum dapat dinilai"?', 'Penilaian membandingkan pendapatan bersih bulan ini dengan pendapatan bersih SEBELUM bantuan. Bila angka sebelum bantuan belum ada di BNBA, tanyakan ke PM dan isi pada langkah "Kunjungan".'],
   ['Apakah hasil otomatis bisa diubah?', 'Bisa, oleh Kapokja Supermonev saat verifikasi, dengan menuliskan alasan. Perubahan tercatat di audit log.'],
-  ['Data saya terlihat orang lain?', 'Tidak sembarangan. Setiap peran hanya melihat data yang menjadi haknya; data sensitif (No. KK, rekening, alamat lengkap) tersamar dan setiap pembukaan tercatat.'],
+  ['Data saya terlihat orang lain?', 'Tidak sembarangan. Data sensitif PM (No. KK, nama ibu, alamat, rekening) hanya terbuka bagi pegawai Direktorat dan setiap pembukaan tercatat. Petugas Supermonev hanya melihat PM yang ditugaskan, Petugas Bank hanya data yang diajukan kepadanya. Saat mengunduh profil untuk instansi luar, pilih "Instansi luar" agar NIK dan No. KK disamarkan.'],
   ['Notifikasi WhatsApp tidak masuk.', 'Pastikan nomor HP Anda benar di data pengguna. Super Admin dapat memeriksa antrean di "Notifikasi WA & Email".'],
   ['Bagaimana cara mengulang tur aplikasi?', 'Buka "Pusat Bantuan & Pelatihan" lalu tekan "Mulai Tur Singkat".'],
 ];

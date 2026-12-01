@@ -9,6 +9,7 @@ import { KOLOM, KOLOM_EKONOMI, GRUP, JENIS_BANTUAN, STATUS_BNBA, STATUS_USULAN, 
 import { pergi } from '../core/nav.js';
 import { galeriFoto, pasangUnggah, muatGambarMini } from '../core/unggah.js';
 import { panelDiskusi } from './_pesan.js';
+import { bukaEksporProfil } from './_profil-ekspor.js';
 import { lencanaHasil, lencanaStatus, STATUS_SMV, STATUS_BELANJA, sisaHari, bukaFormSmv, bukaBelanja, aturMingguan, labelPutaran, grafikMingguan, mingguanAktif } from './_smv.js';
 
 export async function render(el, { sesi: s, param: nik }) {
@@ -16,6 +17,8 @@ export async function render(el, { sesi: s, param: nik }) {
   el.innerHTML = '<div class="skel" style="height:220px;border-radius:20px"></div>';
   try { d = await api.bnbaPerNik(nik); } catch (e) { el.innerHTML = String(kotakGalat(pesanGalat(e))); el.querySelector('[data-ulang]').onclick = () => render(el, { sesi: s, param: nik }); return; }
   const b = d.bnba, u = d.usulan, boleh = bolehPenuh(s, b.pokja_id);
+  // v2.14.0: pegawai Direktorat langsung melihat data lengkap (No. KK tidak diblur); pembukaan tercatat di Log Aktivitas
+  if (boleh) { try { penuh = await api.bnbaLengkap(nik); } catch {} }
   const nilai = (c) => {
     if (c.k === 'usia') return usia(b.tgl_lahir) !== '' ? usia(b.tgl_lahir) + ' tahun' : '—';
     if (['no_sk', 'tgl_sk', 'link_sk'].includes(c.k)) return c.k === 'tgl_sk' ? tanggal(u?.tgl_sk) : u?.[c.k] || '—';
@@ -65,7 +68,7 @@ export async function render(el, { sesi: s, param: nik }) {
   function gambar() {
     el.innerHTML = String(html`
       ${judulHalaman({ pill: 'Profil Penerima Manfaat · Telusur per NIK', sorot: 'Detail PM', sisa: '— ' + b.nama,
-        aksi: String(html`<button class="btn btn-ghost" data-kembali>${raw(ikon('arrow-left', 18))} Kembali</button><button class="btn btn-secondary" data-cetak>${raw(ikon('printer', 18))} Cetak / PDF</button><button class="btn btn-primary" data-unduh-profil>${raw(ikon('presentation', 18))} Unduh Profil PPTX</button>`) })}
+        aksi: String(html`<button class="btn btn-ghost" data-kembali>${raw(ikon('arrow-left', 18))} Kembali</button><button class="btn btn-secondary" data-unduh-pdf>${raw(ikon('file-text', 18))} Unduh PDF</button><button class="btn btn-primary" data-unduh-profil>${raw(ikon('presentation', 18))} Unduh PPTX</button>`) })}
       <section class="card identitas">
         <span class="avatar besar" style="--c:${warnaDari(b.nama)}">${inisial(b.nama)}</span>
         <div class="id-utama"><small class="redup">Nomor Induk Kependudukan</small><div class="mono nik-besar">${b.nik}</div><h2>${b.nama}</h2>
@@ -82,29 +85,6 @@ export async function render(el, { sesi: s, param: nik }) {
     if (tab === 'dok') muatDok();
     if (tab === 'smv' || tab === 'cair') muatSmv();
     if (tab === 'diskusi') panelDiskusi(el.querySelector('[data-diskusi]'), { tabel: 'bnba', ref: b.id }).then((f) => { lepasDiskusi = f; });
-  }
-  // Ekspor profil lengkap (1 orang 1 profil): PPTX atau cetak/PDF. NIK tampil lengkap (keperluan instansi); bisa disamarkan bila berkas dibagikan keluar.
-  async function bukaEkspor(jenis) {
-    const m = bukaModal({ judul: jenis === 'pptx' ? 'Unduh Profil PM (PowerPoint)' : 'Cetak / Simpan PDF Profil PM', ukuran: 'kecil',
-      isi: String(html`<p class="redup" style="margin-top:0">Berisi data dari awal sampai Supermonev: BNBA, 11 tahap SK, pencairan &amp; penyalur, dokumentasi, dan hasil monitoring. Untuk keperluan internal instansi — NIK ditampilkan lengkap.</p>
-        ${jenis === 'pptx' ? html`<label class="cek-pil" style="margin:6px 0"><input type="checkbox" data-ek-foto checked><span>Sertakan foto dokumentasi</span></label>` : ''}
-        <label class="cek-pil" style="margin:6px 0"><input type="checkbox" data-ek-samar><span>Samarkan NIK (centang bila berkas akan dibagikan ke luar instansi)</span></label>
-        <div class="galat" data-ek-progres hidden style="margin-top:12px"></div>`),
-      kaki: String(html`<button type="button" class="btn btn-ghost" data-batal>Batal</button><button type="button" class="btn btn-primary" data-ek-ok>${raw(ikon(jenis === 'pptx' ? 'download' : 'printer', 18))} ${jenis === 'pptx' ? 'Unduh PPTX' : 'Cetak / PDF'}</button>`) });
-    m.el.querySelector('[data-ek-ok]').onclick = async (ev) => {
-      const pulih = tombolMuat(ev.currentTarget, 'Menyiapkan…');
-      const nikPenuh = !m.el.querySelector('[data-ek-samar]').checked, foto = !!m.el.querySelector('[data-ek-foto]')?.checked;
-      try {
-        const [smv, dok] = await Promise.all([api.smvRiwayatPm(b.id).catch(() => null), (jenis === 'pptx' && foto ? api.statusDokPm(b.id) : Promise.resolve(null)).catch(() => null)]);
-        if (nikPenuh) await api.bnbaLengkap(nik).catch(() => null);   // tercatat di audit log
-        if (jenis === 'pptx') {
-          const { unduhProfilPptx } = await import('./profil-pm-pptx.js');
-          const pg = m.el.querySelector('[data-ek-progres]');
-          await unduhProfilPptx({ d, smv, dok, foto, nikPenuh, progres: (n, t, ket) => { pg.hidden = false; pg.textContent = `${ket || 'Menyusun'} (${n}/${t})`; } });
-          toast('Profil PM (PPTX) terunduh.', 'sukses', 'Ekspor selesai'); m.tutup();
-        } else { const { cetakProfil } = await import('./profil-pm-cetak.js'); m.tutup(); cetakProfil({ d, smv, nikPenuh }); toast('Pada jendela cetak, pilih "Simpan sebagai PDF" bila ingin berkas PDF.', 'info'); }
-      } catch (err) { pulih(); toast(pesanGalat(err), 'galat', 'Ekspor gagal'); }
-    };
   }
   let lepasDiskusi = () => {};
   async function muatSmv() {
@@ -191,8 +171,8 @@ export async function render(el, { sesi: s, param: nik }) {
       return;
     }
     if (e.target.closest('[data-kembali]')) return history.length > 1 ? history.back() : pergi('/master-bnba');
-    const pr = e.target.closest('[data-cetak], [data-unduh-profil]');
-    if (pr) return bukaEkspor(pr.matches('[data-unduh-profil]') ? 'pptx' : 'pdf');
+    const pr = e.target.closest('[data-unduh-pdf], [data-unduh-profil]');
+    if (pr) return bukaEksporProfil({ nik, nama: b.nama, d, format: pr.matches('[data-unduh-profil]') ? 'pptx' : 'pdf' });
     const bp = e.target.closest('[data-buka-penuh]');
     if (bp) {
       if (penuh) { penuh = null; return gambar(); }

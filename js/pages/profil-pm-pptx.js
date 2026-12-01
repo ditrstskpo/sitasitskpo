@@ -1,183 +1,204 @@
-// v2.9.0 — Profil PM lengkap (1 orang = 1 profil) sebagai PPTX: dari BNBA, 11 tahap SK, pencairan, dokumentasi, sampai Supermonev.
-// Untuk keperluan internal instansi: NIK tampil lengkap (bisa disamarkan bila dipilih). No. KK & rekening tetap disamarkan.
+// Profil PM sebagai PowerPoint (1 orang = 1 profil). v2.14.0: pilihan internal/instansi luar, cakupan lengkap/Supermonev saja,
+// dan tata letak yang selalu muat dalam satu slide (ukuran huruf tabel menyesuaikan panjang isi; tabel 11 tahap dipadatkan).
 import { angka, tanggal } from '../core/util.js';
-import { KOLOM, KOLOM_EKONOMI, GRUP, JENIS_BANTUAN, STATUS_BNBA, STATUS_USULAN, infoTahap, URUT_TAHAP, rupiah, usia } from '../core/bnba.js';
+import { rupiah } from '../core/bnba.js';
 import { namaUnduhan } from '../core/komp.js';
 import { CONFIG } from '../config.js';
+import { susunProfil, HASIL_LABEL, HASIL_WARNA } from './_profil-data.js';
 
 const F = 'Calibri', GELAP = '0B3B2A', HIJAU = '17824A', EMAS = 'E7B416', JUDUL = '142033', REDUP = '66717E', GARIS = 'E3E8EE';
-const hx = (c) => String(c || '#17824A').replace('#', '').toUpperCase();
-const samarNik = (n) => (n && n.length >= 8 ? n.slice(0, 4) + '••••••••' + n.slice(-4) : n || '—');
+const W = 13.333, ATAS = 1.3, BAWAH = 6.9;   // area isi slide (inci)
 const potong = (t, n) => { t = String(t ?? '—'); return t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t; };
-const label = (m, k) => (m && m[k] && (m[k].l || m[k].label)) || k;
+// perkiraan jumlah baris teks (Calibri ± 0,5 em per huruf) — dibuat sedikit berlebih agar tidak pernah melewati kotak
+const baris = (teks, lebarInci, pt) => {
+  const muat = Math.max(4, Math.floor((lebarInci * 72 - 12) / (pt * 0.53)));
+  return String(teks ?? '').split('\n').reduce((a, s) => a + Math.max(1, Math.ceil(s.length / muat)), 0);
+};
 
-/** d = api.bnbaPerNik · smv = api.smvRiwayatPm · dok = api.statusDokPm (boleh null) · opsi { foto, nikPenuh } */
-export async function unduhProfilPptx({ d, smv, dok, foto = true, nikPenuh = true, progres }) {
+/** opsi: { d, smv, dok, penuh, mode: 'internal'|'luar', cakupan: 'lengkap'|'smv', foto, progres } */
+export async function unduhProfilPptx({ d, smv, dok, penuh = null, mode = 'internal', cakupan = 'lengkap', foto = true, progres }) {
   const { muatPptx, blobKeData, fotoData } = await import('./smv-ekspor.js');
   const Pptx = await muatPptx(); const p = new Pptx();
-  const b = d.bnba, u = d.usulan || {};
-  p.layout = 'LAYOUT_WIDE'; p.author = 'SITASI TSKPO'; p.company = 'Direktorat RSTSKPO, Kementerian Sosial RI'; p.title = 'Profil PM — ' + b.nama;
+  const P = susunProfil({ d, smv, penuh, mode, cakupan });
+  const b = P.b, smvSaja = cakupan === 'smv';
+  p.layout = 'LAYOUT_WIDE'; p.author = 'SITASI TSKPO'; p.company = 'Direktorat RSTSKPO, Kementerian Sosial RI'; p.title = (smvSaja ? 'Supermonev PM — ' : 'Profil PM — ') + b.nama;
   let logo = null;
   try { if (CONFIG.LOGO) { const r = await fetch(CONFIG.LOGO); if (r.ok) logo = await blobKeData(await r.blob()); } } catch {}
-  const nik = nikPenuh ? b.nik : samarNik(b.nik);
-  const lokasi = [b.kota_kab_penyaluran, b.prov_penyaluran].filter(Boolean).join(', ') || [b.dom_kabkota || b.ktp_kabkota, b.dom_provinsi || b.ktp_provinsi].filter(Boolean).join(', ');
-
-  const kepala = (sl, judul, sub) => {
+  let noSlide = 0;
+  const kepala = (sl, judul) => {
+    noSlide++;
     sl.background = { color: 'F7F9FB' };
-    sl.addShape(p.ShapeType.rect, { x: 0, y: 0, w: 13.33, h: 1.05, fill: { color: GELAP } });
-    sl.addShape(p.ShapeType.rect, { x: 0, y: 1.05, w: 13.33, h: 0.05, fill: { color: EMAS } });
-    sl.addText('PROFIL PENERIMA MANFAAT', { x: 0.5, y: 0.12, w: 6, h: 0.28, fontFace: F, fontSize: 11, bold: true, color: 'F2C94C', charSpacing: 2 });
-    sl.addText(judul, { x: 0.5, y: 0.4, w: 8.3, h: 0.55, fontFace: F, fontSize: 24, bold: true, color: 'FFFFFF', fit: 'shrink' });
-    sl.addText(potong(b.nama, 40) + '\n' + nik, { x: 8.7, y: 0.18, w: 4.2, h: 0.7, fontFace: F, fontSize: 12, color: 'B9CFC3', align: 'right', fit: 'shrink' });
+    sl.addShape(p.ShapeType.rect, { x: 0, y: 0, w: W, h: 1.05, fill: { color: GELAP }, line: { color: GELAP, width: 0 } });
+    sl.addShape(p.ShapeType.rect, { x: 0, y: 1.05, w: W, h: 0.05, fill: { color: EMAS }, line: { color: EMAS, width: 0 } });
+    sl.addText(smvSaja ? 'SUPERMONEV · PROFIL PEMANTAUAN PM' : 'PROFIL PENERIMA MANFAAT', { x: 0.5, y: 0.12, w: 7.5, h: 0.28, fontFace: F, fontSize: 11, bold: true, color: 'F2C94C', charSpacing: 2, margin: 0 });
+    sl.addText(potong(judul, 52), { x: 0.5, y: 0.42, w: 8.2, h: 0.52, fontFace: F, fontSize: judul.length > 40 ? 20 : 24, bold: true, color: 'FFFFFF', margin: 0, valign: 'middle' });
+    sl.addText([{ text: potong(b.nama, 34), options: { bold: true, color: 'FFFFFF', breakLine: true } }, { text: 'NIK ' + P.nik, options: { color: 'B9CFC3' } }],
+      { x: 8.8, y: 0.2, w: 4.05, h: 0.7, fontFace: F, fontSize: 12, align: 'right', valign: 'middle', margin: 0 });
   };
   const kaki = (sl, teks = '') => {
-    sl.addText(teks, { x: 0.5, y: 7.05, w: 8.5, h: 0.3, fontFace: F, fontSize: 10, color: REDUP });
-    sl.addText('SITASI TSKPO · Dit. RSTSKPO Kemensos RI', { x: 8.8, y: 7.05, w: 4.0, h: 0.3, fontFace: F, fontSize: 10, color: REDUP, align: 'right' });
+    sl.addText(potong(teks, 120), { x: 0.5, y: 7.03, w: 8.6, h: 0.3, fontFace: F, fontSize: 10, color: REDUP, margin: 0 });
+    sl.addText(`SITASI TSKPO · Dit. RSTSKPO Kemensos RI · ${noSlide}`, { x: 9.0, y: 7.03, w: 3.85, h: 0.3, fontFace: F, fontSize: 10, color: REDUP, align: 'right', margin: 0 });
   };
   const kotak = (sl, x, y, w, h, jd) => {
     sl.addShape(p.ShapeType.roundRect, { x, y, w, h, fill: { color: 'FFFFFF' }, line: { color: GARIS, width: 1 }, rectRadius: 0.1 });
-    sl.addText(String(jd).toUpperCase(), { x: x + 0.2, y: y + 0.12, w: w - 0.4, h: 0.3, fontFace: F, fontSize: 11, bold: true, color: REDUP, charSpacing: 1 });
+    sl.addText(String(jd).toUpperCase(), { x: x + 0.2, y: y + 0.1, w: w - 0.4, h: 0.3, fontFace: F, fontSize: 11, bold: true, color: REDUP, charSpacing: 1, margin: 0 });
   };
-  // tabel dua kolom label/nilai (nilai dibungkus; tinggi baris menyesuaikan panjang teks)
-  const tabelKv = (sl, baris, x, y, w, { ukuran = 11, maks = 12 } = {}) => {
-    const lw = w * 0.42;
-    sl.addTable(baris.slice(0, maks).map(([k, v]) => [{ text: potong(k, 34), options: { bold: true, color: REDUP } }, { text: potong(v, 70), options: { color: JUDUL } }]),
-      { x, y, w, colW: [lw, w - lw], fontFace: F, fontSize: ukuran, border: { type: 'solid', color: 'EEF1F4', pt: 1 }, valign: 'middle', margin: [3, 6, 3, 6], autoPage: false });
-  };
-  const nilaiKolom = (c) => {
-    if (c.k === 'usia') return usia(b.tgl_lahir) !== '' ? usia(b.tgl_lahir) + ' tahun' : '—';
-    if (['no_sk', 'tgl_sk'].includes(c.k)) return c.k === 'tgl_sk' ? tanggal(u.tgl_sk) : u.no_sk || '—';
-    if (c.k === 'link_sk') return u.link_sk ? 'Tersedia' : '—';
-    if (c.k === 'nik') return nik;
-    if (c.sensitif) return b[c.k + '_samar'] ?? '—';
-    if (c.k === 'jenis_bantuan') return JENIS_BANTUAN[b.jenis_bantuan] || '—';
-    if (['nilai_bantuan', 'pendapatan_kotor_awal', 'biaya_awal'].includes(c.k)) return rupiah(b[c.k]);
-    if (['tgl_lahir', 'tgl_sp2d'].includes(c.k)) return tanggal(b[c.k]);
-    return b[c.k] ?? '—';
-  };
-  const semuaKolom = [...KOLOM, ...KOLOM_EKONOMI];
-  const barisGrup = (g) => semuaKolom.filter((c) => c.g === g).map((c) => [c.x, nilaiKolom(c)]);
-  const jmlSlide = 7;
-
-  // ---- 1. sampul identitas
-  progres?.(1, jmlSlide, 'Menyusun sampul…');
-  let s = p.addSlide(); s.background = { color: GELAP };
-  s.addShape(p.ShapeType.ellipse, { x: 9.2, y: -1.6, w: 6, h: 6, fill: { color: HIJAU, transparency: 70 } });
-  s.addShape(p.ShapeType.ellipse, { x: -1.5, y: 4.8, w: 5, h: 5, fill: { color: EMAS, transparency: 82 } });
-  if (logo) s.addImage({ data: logo.replace(/^data:/, ''), x: 0.7, y: 0.55, w: 0.9, h: 0.9, sizing: { type: 'contain', w: 0.9, h: 0.9 } });
-  s.addText('PROFIL PENERIMA MANFAAT · 1 ORANG 1 PROFIL', { x: 0.7, y: 1.75, w: 11.5, h: 0.4, fontFace: F, fontSize: 14, bold: true, color: 'F2C94C', charSpacing: 3 });
-  s.addText(b.nama, { x: 0.7, y: 2.2, w: 11.8, h: 1.0, fontFace: F, fontSize: 40, bold: true, color: 'FFFFFF', fit: 'shrink' });
-  s.addText([{ text: `NIK ${nik}`, options: { breakLine: true } }, { text: [b.jenis_kelamin, usia(b.tgl_lahir) !== '' ? usia(b.tgl_lahir) + ' tahun' : null, b.klaster_ppks ? 'Klaster ' + b.klaster_ppks : null].filter(Boolean).join(' · ') }],
-    { x: 0.7, y: 3.25, w: 11.8, h: 0.9, fontFace: F, fontSize: 16, color: 'B9CFC3', valign: 'top' });
-  const kartu = [['1 · Status BNBA', STATUS_BNBA[b.status_verifikasi]?.l || STATUS_BNBA[b.status_verifikasi]?.label || b.status_verifikasi || '—'],
-    ['2 · Posisi usulan', u.status === 'proses' ? `Tahap ${u.tahap_aktif} · ${infoTahap(u.tahap_aktif).nama}` : (STATUS_USULAN[u.status]?.l || STATUS_USULAN[u.status]?.label || u.status || '—')],
-    ['3 · Bantuan', `${JENIS_BANTUAN[b.jenis_bantuan] || '—'}\n${rupiah(b.nilai_bantuan)}`]];
-  kartu.forEach(([k, v], i) => {
-    s.addShape(p.ShapeType.roundRect, { x: 0.7 + i * 4.1, y: 4.55, w: 3.9, h: 1.6, fill: { color: 'FFFFFF', transparency: 90 }, line: { color: 'FFFFFF', transparency: 80, width: 1 }, rectRadius: 0.15 });
-    s.addText(k, { x: 0.9 + i * 4.1, y: 4.65, w: 3.5, h: 0.35, fontFace: F, fontSize: 12, color: 'B9CFC3' });
-    s.addText(String(v), { x: 0.9 + i * 4.1, y: 5.0, w: 3.5, h: 1.05, fontFace: F, fontSize: 17, bold: true, color: 'FFFFFF', valign: 'top', fit: 'shrink' });
-  });
-  s.addText(`Pokja ${b.pokja?.nama_pendek || '—'} · ${lokasi || '—'}`, { x: 0.7, y: 6.45, w: 11.8, h: 0.35, fontFace: F, fontSize: 13, color: 'B9CFC3' });
-  s.addText(`Dibuat ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })} · SITASI TSKPO · Dit. RSTSKPO Kemensos RI`, { x: 0.7, y: 6.9, w: 11.8, h: 0.3, fontFace: F, fontSize: 11, italic: true, color: '8FB5A2' });
-
-  // ---- 2. profil & alamat
-  progres?.(2, jmlSlide, 'Profil BNBA…');
-  s = p.addSlide(); kepala(s, '1 · Profil & Alamat (BNBA)', '');
-  kotak(s, 0.4, 1.3, 4.1, 5.6, GRUP.profil.replace(/ \(.*\)$/, '')); tabelKv(s, barisGrup('profil'), 0.55, 1.75, 3.8, { maks: 14, ukuran: 10 });
-  kotak(s, 4.65, 1.3, 4.1, 5.6, 'Alamat KTP'); tabelKv(s, barisGrup('ktp'), 4.8, 1.75, 3.8, { maks: 14, ukuran: 10 });
-  kotak(s, 8.9, 1.3, 4.03, 5.6, 'Alamat domisili & umum'); tabelKv(s, [...barisGrup('dom'), ...barisGrup('umum')], 9.05, 1.75, 3.73, { maks: 14, ukuran: 10 });
-  kaki(s, nikPenuh ? 'Dokumen internal instansi — tidak untuk disebarluaskan. No. KK dan rekening disamarkan.' : 'NIK, No. KK, dan rekening disamarkan.');
-
-  // ---- 3. intervensi & ekonomi
-  s = p.addSlide(); kepala(s, '2 · Rencana Intervensi & Ekonomi Awal', '');
-  kotak(s, 0.4, 1.3, 6.1, 5.6, 'Rencana intervensi'); tabelKv(s, barisGrup('intervensi'), 0.55, 1.75, 5.8, { maks: 12, ukuran: 11 });
-  kotak(s, 6.7, 1.3, 6.23, 5.6, 'Data dasar ekonomi (sebelum bantuan)');
-  tabelKv(s, [...barisGrup('ekonomi'), ['Laba bersih awal', rupiah(b.laba_awal)]], 6.85, 1.75, 5.93, { maks: 12, ukuran: 11 });
-  kaki(s);
-
-  // ---- 4. usulan & 11 tahap
-  progres?.(3, jmlSlide, '11 tahap SK…');
-  s = p.addSlide(); kepala(s, '3 · Usulan & SK — 11 Tahap Pencairan', '');
-  s.addText(`${potong(u.judul, 90)}  ·  ${u.no_register || ''}`, { x: 0.5, y: 1.2, w: 12.3, h: 0.35, fontFace: F, fontSize: 13, bold: true, color: JUDUL, fit: 'shrink' });
-  const stt = Object.fromEntries((d.tahap || []).map((x) => [x.tahap, x]));
-  const kepTab = ['Tahap', 'Nama tahap', 'Status', 'Petugas (PIC)', 'Selesai'].map((t) => ({ text: t, options: { bold: true, color: 'FFFFFF', fill: { color: GELAP } } }));
-  s.addTable([kepTab, ...URUT_TAHAP.map((no) => { const x = stt[no] || {}, t = infoTahap(no); const st = x.status === 'selesai' ? 'Selesai' : x.status === 'aktif' || u.tahap_aktif === no ? 'Sedang berjalan' : x.status === 'ditolak' ? 'Dikembalikan' : 'Belum';
-    return [{ text: no, options: { bold: true, color: hx(t.warna) } }, potong(t.nama, 38), { text: st, options: { bold: true, color: st === 'Selesai' ? '0E5530' : st === 'Sedang berjalan' ? '6B4E08' : REDUP } }, potong(x.pic_nama || t.oleh, 30), x.selesai_pada ? tanggal(String(x.selesai_pada).slice(0, 10)) : '—']; })],
-  { x: 0.5, y: 1.65, w: 12.3, colW: [0.9, 4.2, 2.0, 3.4, 1.8], fontFace: F, fontSize: 11, color: JUDUL, border: { type: 'solid', color: 'EEF1F4', pt: 1 }, rowH: 0.4, valign: 'middle' });
-  kaki(s, `No. SK ${u.no_sk || '—'} · ${tanggal(u.tgl_sk)}`);
-
-  // ---- 5. pencairan & penyalur
-  s = p.addSlide(); kepala(s, '4 · Pencairan, Rekening & Penyalur', '');
-  kotak(s, 0.4, 1.3, 6.3, 5.6, 'Pencairan & rekening');
-  tabelKv(s, [['Status pencairan', u.status === 'selesai' ? 'Sudah cair ' + tanggal(u.tgl_cair) : 'Belum cair'], ['Nama bank', b.nama_bank || '—'], ['Nomor rekening', b.nomor_rekening_samar || '—'], ['Pemilik rekening', b.nama_pemilik_rek || '—'],
-    ['Akun bantuan (MAK)', b.akun_bantuan || '—'], ['No SP2D', b.no_sp2d || '—'], ['Tgl / bulan SP2D', `${tanggal(b.tgl_sp2d)} ${b.bulan_sp2d || ''}`.trim()], ['Nilai bantuan', rupiah(b.nilai_bantuan)]], 0.55, 1.75, 6.0, { ukuran: 12 });
-  kotak(s, 6.9, 1.3, 6.03, 5.6, 'Petugas penyalur');
-  const peny = (d.penyaluran || []).filter((x) => x.semua_pm || (x.nik_pm || []).includes(b.nik));
-  if (peny.length) s.addTable(peny.slice(0, 6).map((x) => [{ text: potong(x.nama_petugas, 28), options: { bold: true } }, potong([x.instansi, x.kabkota].filter(Boolean).join(' · ') || '—', 42), x.tanggal ? tanggal(String(x.tanggal).slice(0, 10)) : '']),
-    { x: 7.05, y: 1.75, w: 5.73, colW: [2.0, 2.6, 1.13], fontFace: F, fontSize: 11, color: JUDUL, border: { type: 'solid', color: 'EEF1F4', pt: 1 }, valign: 'middle', margin: [3, 6, 3, 6] });
-  else s.addText('Belum ada petugas penyalur tercatat.', { x: 7.05, y: 1.8, w: 5.7, h: 0.4, fontFace: F, fontSize: 12, italic: true, color: REDUP });
-  kaki(s);
-
-  // ---- 6. dokumentasi foto
-  progres?.(4, jmlSlide, 'Dokumentasi…');
-  s = p.addSlide(); kepala(s, '5 · Dokumentasi Foto', '');
-  const fotoList = [];
-  for (const k of dok?.kategori || []) for (const f of (k.berkas || [])) if (/^image\//.test(f.mime || '') || !f.mime) fotoList.push({ id: f.id, kat: k.label });
-  if (!foto) s.addText('Foto tidak disertakan pada berkas ini.', { x: 0.6, y: 1.5, w: 12, h: 0.4, fontFace: F, fontSize: 13, italic: true, color: REDUP });
-  else if (!fotoList.length) s.addText('Belum ada foto dokumentasi.', { x: 0.6, y: 1.5, w: 12, h: 0.4, fontFace: F, fontSize: 13, italic: true, color: REDUP });
-  else {
-    let i = 0;
-    for (const f of fotoList.slice(0, 6)) {
-      const col = i % 3, bar = Math.floor(i / 3), x = 0.5 + col * 4.15, y = 1.35 + bar * 2.8; i++;
-      s.addShape(p.ShapeType.roundRect, { x, y, w: 3.95, h: 2.65, fill: { color: 'FFFFFF' }, line: { color: GARIS, width: 1 }, rectRadius: 0.08 });
-      try { const dt = await fotoData(f.id); if (dt) s.addImage({ data: dt.replace(/^data:/, ''), x: x + 0.1, y: y + 0.1, w: 3.75, h: 2.1, sizing: { type: 'cover', w: 3.75, h: 2.1 } }); } catch {}
-      s.addText(potong(f.kat, 44), { x: x + 0.1, y: y + 2.25, w: 3.75, h: 0.3, fontFace: F, fontSize: 10, bold: true, color: REDUP });
+  // tabel label/nilai: ukuran huruf dipilih otomatis agar seluruh baris muat di tinggi yang tersedia
+  const tabelKv = (sl, rows, x, y, w, maksH, { maks = 18, rasio = 0.42 } = {}) => {
+    const data = rows.slice(0, maks).map(([k, v]) => [potong(k, 40), potong(v, 160)]);
+    const lw = w * rasio, vw = w - lw;
+    let pt = 11, tinggi = [];
+    for (; pt >= 7.5; pt -= 0.5) {
+      tinggi = data.map(([k, v]) => (Math.max(baris(k, lw, pt), baris(v, vw, pt)) * pt * 1.22) / 72 + 0.1);
+      if (tinggi.reduce((a, c) => a + c, 0) <= maksH) break;
     }
-  }
-  kaki(s, fotoList.length > 6 && foto ? `Menampilkan 6 dari ${fotoList.length} foto.` : '');
+    sl.addTable(data.map(([k, v]) => [{ text: k, options: { bold: true, color: REDUP } }, { text: v, options: { color: JUDUL } }]),
+      { x, y, w, colW: [lw, vw], rowH: tinggi, fontFace: F, fontSize: pt, border: { type: 'solid', color: 'EEF1F4', pt: 1 }, valign: 'middle', margin: [2, 5, 2, 5], autoPage: false });
+  };
+  const kotakKv = (sl, x, y, w, h, jd, rows, o) => { kotak(sl, x, y, w, h, jd); tabelKv(sl, rows, x + 0.15, y + 0.45, w - 0.3, h - 0.6, o); };
+  const fotoDari = (kode) => {
+    const out = [];
+    for (const k of dok?.kategori || []) if (!kode || k.kode === kode) for (const f of (k.berkas || [])) if (/^image\//.test(f.mime || '') || !f.mime) out.push({ id: f.id, kat: k.label });
+    return out;
+  };
+  const jmlLangkah = smvSaja ? 4 : 7;
 
-  // ---- 7+. Supermonev
-  progres?.(5, jmlSlide, 'Supermonev…');
-  s = p.addSlide(); kepala(s, '6 · Supermonev — Pemantauan Pascapenyaluran', '');
-  s.addText(smv?.dimonitor === false ? 'Jenis bantuan ini tidak dimonitor Supermonev.' : `Pendapatan bersih sebelum bantuan: ${smv?.dasar == null ? '—' : rupiah(smv.dasar)}`, { x: 0.5, y: 1.2, w: 12.3, h: 0.4, fontFace: F, fontSize: 14, bold: true, color: JUDUL });
-  // v2.11.0: jadwal mingguan → tabel 10 minggu terakhir yang sudah jatuh tempo, grafik semua minggu, rincian minggu terakhir
-  const hiStr = new Date().toISOString().slice(0, 10), mingguan = smv?.mingguan !== false;
-  const lbl = (x) => x.label || (mingguan ? 'Minggu ke-' : 'Putaran ') + x.putaran;
-  const jalan = (smv?.putaran || []).filter((x) => x.jatuh_tempo <= hiStr || x.isian);
-  const put = jalan.slice(-10);
+  // ---------------------------------------------------------------- 1. sampul
+  progres?.(1, jmlLangkah, 'Menyusun sampul…');
+  let s = p.addSlide(); noSlide++; s.background = { color: GELAP };
+  s.addShape(p.ShapeType.ellipse, { x: 9.2, y: -1.6, w: 6, h: 6, fill: { color: HIJAU, transparency: 70 }, line: { color: HIJAU, width: 0 } });
+  s.addShape(p.ShapeType.ellipse, { x: -1.5, y: 4.8, w: 5, h: 5, fill: { color: EMAS, transparency: 82 }, line: { color: EMAS, width: 0 } });
+  if (logo) s.addImage({ data: logo.replace(/^data:/, ''), x: 0.7, y: 0.55, w: 0.9, h: 0.9, sizing: { type: 'contain', w: 0.9, h: 0.9 } });
+  s.addText(smvSaja ? 'SUPERMONEV · PROFIL PEMANTAUAN PM' : 'PROFIL PENERIMA MANFAAT · 1 ORANG 1 PROFIL', { x: 0.7, y: 1.75, w: 11.5, h: 0.4, fontFace: F, fontSize: 14, bold: true, color: 'F2C94C', charSpacing: 3, margin: 0 });
+  s.addText(potong(b.nama, 46), { x: 0.7, y: 2.2, w: 11.9, h: 1.0, fontFace: F, fontSize: b.nama.length > 30 ? 30 : 40, bold: true, color: 'FFFFFF', margin: 0, valign: 'middle' });
+  s.addText([{ text: `NIK ${P.nik}  ·  No. KK ${P.kk}`, options: { breakLine: true } }, { text: P.ket || '—' }],
+    { x: 0.7, y: 3.25, w: 11.8, h: 0.9, fontFace: F, fontSize: 16, color: 'B9CFC3', valign: 'top', margin: 0 });
+  const kartu = smvSaja
+    ? [['Bantuan', P.status[2][1]], ['Hasil terakhir', P.ringkasSmv.hasilAkhir ? HASIL_LABEL[P.ringkasSmv.hasilAkhir] + ' (' + P.ringkasSmv.labelAkhir + ')' : 'Belum ada penilaian'],
+       ['Monitoring', `${angka(P.ringkasSmv.jumlahTerverifikasi)} dari ${angka(P.ringkasSmv.jumlahJadwal)} jadwal terverifikasi`]]
+    : P.status.map(([k, v], i) => [`${i + 1} · ${k}`, v]);
+  kartu.forEach(([k, v], i) => {
+    s.addShape(p.ShapeType.roundRect, { x: 0.7 + i * 4.1, y: 4.5, w: 3.9, h: 1.65, fill: { color: 'FFFFFF', transparency: 90 }, line: { color: 'FFFFFF', transparency: 80, width: 1 }, rectRadius: 0.15 });
+    s.addText(k, { x: 0.9 + i * 4.1, y: 4.6, w: 3.5, h: 0.35, fontFace: F, fontSize: 12, color: 'B9CFC3', margin: 0 });
+    s.addText(potong(v, 70), { x: 0.9 + i * 4.1, y: 4.98, w: 3.5, h: 1.1, fontFace: F, fontSize: String(v).length > 42 ? 14 : 17, bold: true, color: 'FFFFFF', valign: 'top', margin: 0 });
+  });
+  s.addText(`Pokja ${P.pokja} · ${P.lokasi || '—'}`, { x: 0.7, y: 6.4, w: 11.8, h: 0.35, fontFace: F, fontSize: 13, color: 'B9CFC3', margin: 0 });
+  s.addText(`${P.catatan}  ·  Dibuat ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}`, { x: 0.7, y: 6.85, w: 11.9, h: 0.3, fontFace: F, fontSize: 11, italic: true, color: '8FB5A2', margin: 0 });
+
+  if (!smvSaja) {
+    // ---------------------------------------------------------------- 2. profil & alamat
+    progres?.(2, jmlLangkah, 'Profil BNBA…');
+    s = p.addSlide(); kepala(s, '1 · Profil & Alamat (BNBA)');
+    kotakKv(s, 0.4, ATAS, 4.1, BAWAH - ATAS, 'Profil PPKS', P.grupProfil);
+    kotakKv(s, 4.62, ATAS, 4.1, BAWAH - ATAS, 'Alamat KTP', P.grupKtp);
+    kotakKv(s, 8.84, ATAS, 4.09, BAWAH - ATAS, 'Alamat domisili & umum', P.grupDom);
+    kaki(s, P.catatan);
+
+    // ---------------------------------------------------------------- 3. intervensi & ekonomi
+    s = p.addSlide(); kepala(s, '2 · Rencana Intervensi & Ekonomi Awal');
+    kotakKv(s, 0.4, ATAS, 6.15, BAWAH - ATAS, 'Rencana intervensi', P.grupIntervensi, { rasio: 0.34 });
+    kotakKv(s, 6.75, ATAS, 6.18, BAWAH - ATAS, 'Data dasar ekonomi (sebelum bantuan)', P.grupEkonomi, { rasio: 0.5 });
+    kaki(s);
+
+    // ---------------------------------------------------------------- 4. 11 tahap (15 baris + judul, selalu muat satu slide)
+    progres?.(3, jmlLangkah, '11 tahap SK…');
+    s = p.addSlide(); kepala(s, '3 · Usulan & SK — 11 Tahap Pencairan');
+    s.addText(potong(`${P.usulanJudul}  ·  ${P.noRegister}`, 120), { x: 0.5, y: 1.2, w: 12.3, h: 0.32, fontFace: F, fontSize: 12.5, bold: true, color: JUDUL, margin: 0, valign: 'middle' });
+    const kepTab = ['Tahap', 'Nama tahap', 'Status', 'Petugas (PIC)', 'Selesai'].map((t) => ({ text: t, options: { bold: true, color: 'FFFFFF', fill: { color: GELAP } } }));
+    const rh = Math.min(0.34, (BAWAH - 1.6) / (P.tahap.length + 1));
+    s.addTable([kepTab, ...P.tahap.map((t) => [{ text: t.no, options: { bold: true, color: t.warna } }, potong(t.nama, 52),
+      { text: t.status, options: { bold: true, color: t.status === 'Selesai' ? '0E5530' : t.status === 'Sedang berjalan' ? '6B4E08' : t.status === 'Dikembalikan' ? '9C3A2A' : REDUP } },
+      potong(t.pic, 38), t.selesai])],
+    { x: 0.5, y: 1.6, w: 12.3, colW: [0.8, 4.7, 1.9, 3.1, 1.8], rowH: rh, fontFace: F, fontSize: 10, color: JUDUL, border: { type: 'solid', color: 'EEF1F4', pt: 1 }, valign: 'middle', margin: [1, 5, 1, 5], autoPage: false });
+    kaki(s, `No. SK ${P.u.no_sk || '—'} · ${tanggal(P.u.tgl_sk)}`);
+
+    // ---------------------------------------------------------------- 5. pencairan & penyalur
+    s = p.addSlide(); kepala(s, '4 · Pencairan, Rekening & Penyalur');
+    kotakKv(s, 0.4, ATAS, 6.3, BAWAH - ATAS, 'Pencairan & rekening', P.cair, { rasio: 0.38 });
+    kotak(s, 6.9, ATAS, 6.03, BAWAH - ATAS, 'Petugas penyalur');
+    if (P.penyalur.length) s.addTable(P.penyalur.slice(0, 8).map((x) => [{ text: potong(x.nama, 28), options: { bold: true } }, potong(x.ket, 40), x.tgl]),
+      { x: 7.05, y: ATAS + 0.45, w: 5.73, colW: [2.0, 2.53, 1.2], rowH: 0.45, fontFace: F, fontSize: 10.5, color: JUDUL, border: { type: 'solid', color: 'EEF1F4', pt: 1 }, valign: 'middle', margin: [2, 5, 2, 5], autoPage: false });
+    else s.addText('Belum ada petugas penyalur tercatat.', { x: 7.1, y: ATAS + 0.5, w: 5.6, h: 0.4, fontFace: F, fontSize: 12, italic: true, color: REDUP, margin: 0 });
+    if (P.penyalur.length > 8) s.addText(`Menampilkan 8 dari ${P.penyalur.length} petugas.`, { x: 7.1, y: BAWAH - 0.35, w: 5.6, h: 0.3, fontFace: F, fontSize: 10, italic: true, color: REDUP, margin: 0 });
+    kaki(s, P.luar ? 'Nomor rekening disamarkan.' : '');
+  } else {
+    // ---------------------------------------------------------------- 2 (Supermonev saja). identitas & bantuan
+    progres?.(2, jmlLangkah, 'Identitas & bantuan…');
+    s = p.addSlide(); kepala(s, 'Identitas & Bantuan');
+    const pilih = (rows, labels) => rows.filter(([k]) => labels.includes(k));
+    kotakKv(s, 0.4, ATAS, 6.15, BAWAH - ATAS, 'Identitas PM', [...pilih(P.grupProfil, ['NAMA', 'NIK', 'NO. KK', 'TGL LAHIR', 'USIA', 'JENIS KELAMIN', 'PEKERJAAN SAAT INI']),
+      ['KLASTER PPKS', P.b.klaster_ppks || '—'], ['POKJA PENGUSUL', P.pokja], ['WILAYAH', P.lokasi || '—']], { rasio: 0.36 });
+    kotakKv(s, 6.75, ATAS, 6.18, BAWAH - ATAS, 'Bantuan & data dasar ekonomi', [...pilih(P.grupIntervensi, ['JENIS BANTUAN', 'NILAI BANTUAN', 'RINCIAN BARANG']),
+      ['STATUS PENCAIRAN', P.cair[0][1]], ...P.grupEkonomi, ['PENDAPATAN BERSIH SEBELUM BANTUAN', P.ringkasSmv.dasar == null ? '—' : rupiah(P.ringkasSmv.dasar)]], { rasio: 0.45 });
+    kaki(s, P.catatan);
+  }
+
+  // ---------------------------------------------------------------- foto dokumentasi
+  progres?.(smvSaja ? 3 : 4, jmlLangkah, 'Dokumentasi…');
+  const daftarFoto = fotoDari(smvSaja ? 'supermonev' : null);
+  if (!smvSaja || (foto && daftarFoto.length)) {
+    s = p.addSlide(); kepala(s, smvSaja ? 'Foto Supermonev' : '5 · Dokumentasi Foto');
+    if (!foto) s.addText('Foto tidak disertakan pada berkas ini.', { x: 0.6, y: 1.5, w: 12, h: 0.4, fontFace: F, fontSize: 13, italic: true, color: REDUP, margin: 0 });
+    else if (!daftarFoto.length) s.addText('Belum ada foto dokumentasi.', { x: 0.6, y: 1.5, w: 12, h: 0.4, fontFace: F, fontSize: 13, italic: true, color: REDUP, margin: 0 });
+    else {
+      let i = 0;
+      for (const f of daftarFoto.slice(0, 6)) {
+        const col = i % 3, bar = Math.floor(i / 3), x = 0.5 + col * 4.15, y = 1.3 + bar * 2.8; i++;
+        s.addShape(p.ShapeType.roundRect, { x, y, w: 3.95, h: 2.65, fill: { color: 'FFFFFF' }, line: { color: GARIS, width: 1 }, rectRadius: 0.08 });
+        try { const dt = await fotoData(f.id); if (dt) s.addImage({ data: dt.replace(/^data:/, ''), x: x + 0.1, y: y + 0.1, w: 3.75, h: 2.1, sizing: { type: 'cover', w: 3.75, h: 2.1 } }); } catch {}
+        s.addText(potong(f.kat, 44), { x: x + 0.1, y: y + 2.25, w: 3.75, h: 0.3, fontFace: F, fontSize: 10, bold: true, color: REDUP, margin: 0 });
+      }
+    }
+    kaki(s, daftarFoto.length > 6 && foto ? `Menampilkan 6 dari ${daftarFoto.length} foto.` : '');
+  }
+
+  // ---------------------------------------------------------------- Supermonev: ringkasan + tabel 10 minggu terakhir
+  progres?.(smvSaja ? 4 : 5, jmlLangkah, 'Supermonev…');
+  const R = P.ringkasSmv, mg = R.mingguan;
+  s = p.addSlide(); kepala(s, smvSaja ? 'Hasil Monitoring' : '6 · Supermonev — Pemantauan Pascapenyaluran');
+  s.addText(!R.dimonitor ? 'Jenis bantuan ini tidak dimonitor Supermonev.' : `Pendapatan bersih sebelum bantuan: ${R.dasar == null ? '—' : rupiah(R.dasar)}  ·  ${angka(R.jumlahTerverifikasi)} dari ${angka(R.jumlahJadwal)} jadwal sudah terverifikasi`,
+    { x: 0.5, y: 1.2, w: 12.3, h: 0.36, fontFace: F, fontSize: 13, bold: true, color: JUDUL, margin: 0, valign: 'middle' });
+  Object.keys(HASIL_LABEL).forEach((k, i) => {
+    const x = 0.5 + i * 3.1;
+    s.addShape(p.ShapeType.roundRect, { x, y: 1.62, w: 2.95, h: 0.42, fill: { color: HASIL_WARNA[k] }, line: { color: HASIL_WARNA[k], width: 0 }, rectRadius: 0.08 });
+    s.addText(`${HASIL_LABEL[k]}: ${angka(R.hitungHasil[k])} ${mg ? "minggu" : "putaran"}`, { x, y: 1.62, w: 2.95, h: 0.42, fontFace: F, fontSize: 11, bold: true, color: 'FFFFFF', align: 'center', valign: 'middle', margin: 0 });
+  });
+  const put = P.smvBaris.slice(-10);
   if (put.length) {
-    const kt = [mingguan ? 'Minggu' : 'Putaran', 'Jatuh tempo', 'Petugas', 'Status', 'Hasil', 'Pendapatan bersih', 'Perubahan'].map((t) => ({ text: t, options: { bold: true, color: 'FFFFFF', fill: { color: GELAP } } }));
-    s.addTable([kt, ...put.map((x) => { const i = x.isian || {};
-      return [{ text: lbl(x), options: { bold: true } }, tanggal(x.jatuh_tempo), potong(i.petugas_nama || x.petugas_nama || '—', 24), i.status === 'terverifikasi' ? 'Terverifikasi' : i.status ? 'Terisi' : 'Belum diisi',
-        i.hasil || '—', i.pendapatan_bersih == null ? '—' : rupiah(i.pendapatan_bersih), i.kenaikan == null ? '—' : (i.kenaikan > 0 ? '+' : '') + angka(i.kenaikan) + '%']; })],
-    { x: 0.5, y: 1.75, w: 12.3, colW: [1.4, 1.7, 2.4, 1.7, 1.8, 2.0, 1.3], fontFace: F, fontSize: 11, color: JUDUL, border: { type: 'solid', color: 'EEF1F4', pt: 1 }, rowH: 0.42, valign: 'middle' });
-    if (jalan.length > put.length) s.addText(`Menampilkan ${put.length} dari ${jalan.length} ${mingguan ? 'minggu' : 'putaran'} terakhir; selengkapnya pada grafik berikut.`, { x: 0.5, y: 6.55, w: 12.3, h: 0.3, fontFace: F, fontSize: 10, italic: true, color: REDUP });
-  } else s.addText('Belum ada jadwal monitoring. Jadwal muncul otomatis 3 bulan setelah bantuan cair.', { x: 0.5, y: 1.8, w: 12.3, h: 0.5, fontFace: F, fontSize: 13, italic: true, color: REDUP });
-  kaki(s, mingguan ? 'Monitoring setiap minggu, mulai 3 bulan setelah pencairan.' : 'Monitoring setiap 3 bulan setelah pencairan.');
-  // grafik pendapatan bersih per minggu (isian terverifikasi) + garis pendapatan sebelum bantuan
-  const terisi = jalan.filter((x) => x.isian?.status === 'terverifikasi' && x.isian.pendapatan_bersih != null);
-  if (terisi.length) {
-    const sg = p.addSlide(); kepala(sg, `Supermonev · Grafik pendapatan per ${mingguan ? 'minggu' : 'putaran'}`, '');
-    const lb = terisi.map((x) => (mingguan ? 'Mg ' : 'P ') + x.putaran), dz = Number(smv?.dasar) || 0;
-    const seri = [{ name: 'Pendapatan bersih', labels: lb, values: terisi.map((x) => Number(x.isian.pendapatan_bersih) || 0) }];
-    if (smv?.dasar != null) seri.push({ name: 'Sebelum bantuan', labels: lb, values: lb.map(() => dz) });
-    sg.addChart(p.ChartType.line, seri, { x: 0.5, y: 1.3, w: 12.3, h: 5.3, fontFace: F, chartColors: ['17824A', '8A96A3'], lineSize: 2, lineDataSymbol: 'circle', lineDataSymbolSize: 7,
+    const kt = [mg ? 'Minggu' : 'Putaran', 'Jatuh tempo', 'Petugas', 'Status', 'Hasil', 'Pendapatan bersih', 'Perubahan'].map((t) => ({ text: t, options: { bold: true, color: 'FFFFFF', fill: { color: GELAP } } }));
+    s.addTable([kt, ...put.map((x) => [{ text: potong(x.label, 16), options: { bold: true } }, x.jatuh, potong(x.petugas, 26), x.status,
+      { text: x.hasil, options: { bold: !!x.kodeHasil, color: x.kodeHasil ? HASIL_WARNA[x.kodeHasil] : REDUP } }, x.bersih, x.ubah])],
+    { x: 0.5, y: 2.2, w: 12.3, colW: [1.4, 1.6, 2.6, 1.5, 2.2, 1.8, 1.2], rowH: Math.min(0.4, (BAWAH - 2.35) / (put.length + 1)), fontFace: F, fontSize: 10.5, color: JUDUL,
+      border: { type: 'solid', color: 'EEF1F4', pt: 1 }, valign: 'middle', margin: [1, 5, 1, 5], autoPage: false });
+  } else s.addText('Belum ada jadwal monitoring. Jadwal muncul otomatis 3 bulan setelah bantuan cair.', { x: 0.5, y: 2.3, w: 12.3, h: 0.5, fontFace: F, fontSize: 13, italic: true, color: REDUP, margin: 0 });
+  kaki(s, P.smvBaris.length > put.length ? `Menampilkan ${put.length} dari ${P.smvBaris.length} ${mg ? 'minggu' : 'putaran'} terakhir; selengkapnya pada grafik.`
+    : mg ? 'Monitoring setiap minggu, mulai 3 bulan setelah pencairan.' : 'Monitoring setiap 3 bulan setelah pencairan.');
+
+  // grafik pendapatan per minggu
+  if (P.smvTerisi.length) {
+    const sg = p.addSlide(); kepala(sg, `Grafik pendapatan per ${mg ? 'minggu' : 'putaran'}`);
+    const lb = P.smvTerisi.map((x) => x.label), seri = [{ name: 'Pendapatan bersih', labels: lb, values: P.smvTerisi.map((x) => x.nilai) }];
+    if (R.dasar != null) seri.push({ name: 'Sebelum bantuan', labels: lb, values: lb.map(() => Number(R.dasar) || 0) });
+    sg.addChart(p.ChartType.line, seri, { x: 0.5, y: 1.3, w: 12.3, h: 5.5, fontFace: F, chartColors: ['17824A', '8A96A3'], lineSize: 2, lineDataSymbol: 'circle', lineDataSymbolSize: 7,
       showLegend: true, legendPos: 'b', legendFontSize: 11, valAxisLabelFormatCode: '#,##0', valAxisMinVal: 0, valAxisLabelFontSize: 10, valGridLine: { color: 'EEF1F4', size: 0.75 },
       catAxisLabelFontSize: 10, catGridLine: { style: 'none' } });
-    kaki(sg, `${terisi.length} isian terverifikasi · ${tanggal(terisi[0].jatuh_tempo)} s.d. ${tanggal(terisi[terisi.length - 1].jatuh_tempo)}`);
+    kaki(sg, `${P.smvTerisi.length} isian terverifikasi · ${tanggal(P.smvTerisi[0].tgl)} s.d. ${tanggal(P.smvTerisi[P.smvTerisi.length - 1].tgl)}`);
   }
-  for (const x of (smv?.putaran || []).filter((q) => q.isian).slice(mingguan ? -1 : 0).slice(0, 4)) {
-    const i = x.isian, sl = p.addSlide(); kepala(sl, `Supermonev · ${lbl(x)}`, mingguan ? 'Isian minggu terakhir' : '');
-    kotak(sl, 0.4, 1.3, 4.1, 5.6, 'Keberhasilan & keuangan');
-    tabelKv(sl, [['Tanggal kunjungan', tanggal(i.tgl_kunjungan)], ['Hasil', i.hasil || '—'], ['Pendapatan kotor', rupiah(i.pendapatan_kotor)], ['Pengeluaran', rupiah(i.pengeluaran)],
-      ['Pendapatan bersih', rupiah(i.pendapatan_bersih)], ['Perubahan', i.kenaikan == null ? '—' : (i.kenaikan > 0 ? '+' : '') + angka(i.kenaikan) + '%'], ['Tambahan pekerja', angka(i.tambah_pekerja || 0) + ' orang']], 0.55, 1.75, 3.8, { ukuran: 11 });
-    kotak(sl, 4.65, 1.3, 4.1, 5.6, 'Situasi barang & modal');
-    tabelKv(sl, [['Kondisi barang', i.kondisi_barang || '—'], ['Modal usaha', rupiah(i.modal_usaha)], ['Sumber modal', i.sumber_modal || '—'], ['Usaha berjalan', i.usaha_berjalan == null ? '—' : i.usaha_berjalan ? 'Ya' : 'Tidak'], ['Catatan barang', i.catatan_barang || '—']], 4.8, 1.75, 3.8, { ukuran: 11 });
-    kotak(sl, 8.9, 1.3, 4.03, 5.6, 'Kendala');
-    sl.addText(i.ringkasan_kendala || i.kendala || 'Tidak ada kendala tercatat.', { x: 9.1, y: 1.8, w: 3.65, h: 3.0, fontFace: F, fontSize: 13, italic: true, color: JUDUL, valign: 'top', fit: 'shrink' });
-    if ((i.kategori_kendala || []).length) sl.addText(i.kategori_kendala.join(' · '), { x: 9.1, y: 4.9, w: 3.65, h: 0.8, fontFace: F, fontSize: 11, bold: true, color: '8E3422', valign: 'top', fit: 'shrink' });
+  // isian terakhir yang terverifikasi
+  const i = P.smvAkhir;
+  if (i) {
+    const sl = p.addSlide(); kepala(sl, `Isian terakhir · ${i.label}`);
+    kotakKv(sl, 0.4, ATAS, 4.1, BAWAH - ATAS, 'Keberhasilan & keuangan', [['Tanggal kunjungan', tanggal(i.tgl_kunjungan)], ['Hasil', HASIL_LABEL[i.hasil] || i.hasil || '—'],
+      ['Usaha berjalan', i.usaha_berjalan == null ? '—' : i.usaha_berjalan ? 'Ya' : 'Tidak'], ['Pendapatan kotor', rupiah(i.pendapatan_kotor)], ['Pengeluaran', rupiah(i.pengeluaran)],
+      ['Pendapatan bersih', rupiah(i.pendapatan_bersih)], ['Perubahan', i.kenaikan == null ? '—' : (i.kenaikan > 0 ? '+' : '') + angka(i.kenaikan) + '%'], ['Tambahan pekerja', angka(i.tambah_pekerja || 0) + ' orang']]);
+    kotakKv(sl, 4.62, ATAS, 4.1, BAWAH - ATAS, 'Situasi barang & modal', [['Kondisi barang', i.kondisi_barang || '—'], ['Modal usaha', rupiah(i.modal_usaha)], ['Sumber modal', i.sumber_modal || '—'],
+      ['Catatan barang', i.catatan_barang || '—'], ['Perkembangan', i.perkembangan || '—']]);
+    kotak(sl, 8.84, ATAS, 4.09, BAWAH - ATAS, 'Kendala');
+    const kd = potong(i.ringkasan_kendala || i.kendala || 'Tidak ada kendala tercatat.', 420);
+    sl.addText(kd, { x: 9.04, y: ATAS + 0.5, w: 3.7, h: 3.6, fontFace: F, fontSize: kd.length > 260 ? 11 : 13, italic: true, color: JUDUL, valign: 'top', margin: 0 });
+    if ((i.kategori_kendala || []).length) sl.addText(potong(i.kategori_kendala.join(' · '), 120), { x: 9.04, y: BAWAH - 1.2, w: 3.7, h: 1.0, fontFace: F, fontSize: 11, bold: true, color: '8E3422', valign: 'bottom', margin: 0 });
     kaki(sl, `Petugas ${i.petugas_nama || '—'} · Diverifikasi ${i.diverifikasi_nama || '—'}`);
   }
-  progres?.(jmlSlide, jmlSlide, 'Menyimpan berkas…');
-  await p.writeFile({ fileName: namaUnduhan('Profil-PM-' + String(b.nama || 'PM').replace(/[^\w]+/g, '-').slice(0, 30)) + '.pptx' });
+  progres?.(jmlLangkah, jmlLangkah, 'Menyimpan berkas…');
+  await p.writeFile({ fileName: namaUnduhan(P.judulBerkas) + '.pptx' });
 }

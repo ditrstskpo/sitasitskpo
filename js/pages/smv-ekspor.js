@@ -1,7 +1,7 @@
 // Ekspor Supermonev (PRD 5.4): PPTX 3 slide per PM per bulan (slide 1: keberhasilan, keuangan, kendala; slide 2: situasi
 // barang & permodalan — keduanya dari minggu terakhir pada bulan itu; slide 3 (v2.11.0): grafik pendapatan per minggu
 // dalam satu bulan) + slide sampul, Excel, dan cetak/PDF. Pratinjau slide tampil di "panggung" gelap dengan lampu sorot
-// dan kartu miring 3D. Hanya isian TERVERIFIKASI yang diekspor; NIK disamarkan pada slide.
+// dan kartu miring 3D. Hanya isian TERVERIFIKASI yang diekspor; NIK lengkap (internal) atau disamarkan (instansi luar).
 import { html, raw, angka, tanggal, hariIni, debounce } from '../core/util.js';
 import { ikon } from '../core/icons.js';
 import { api, modePratinjau } from '../core/api.js';
@@ -16,13 +16,16 @@ import { HASIL, URUT_HASIL, lencanaHasil, labelPutaran, namaBulan, grafikMinggua
 import { CONFIG } from '../config.js';
 
 const nikSamar = (n) => (n && n.length >= 8 ? n.slice(0, 4) + '••••••••' + n.slice(-4) : n || '—');
+// v2.14.0: NIK lengkap untuk internal Direktorat; disamarkan bila dipilih "Untuk instansi luar"
+let samarkanNik = false;
+const tampilNik = (n) => (samarkanNik ? nikSamar(n) : n || '—');
 const pct = (x) => (x == null ? '—' : (x > 0 ? '+' : '') + angka(x) + '%');
 
 // ---------------------------------------------------------------- pratinjau slide (HTML, juga untuk cetak/PDF)
 function slide1(r) {
   const h = HASIL[r.hasil] || {};
   return html`<div class="slide" style="--t:${h.t};--x:${h.x};--c:${h.c}">
-    <div class="sl-kepala"><span class="sl-pita">Supermonev · ${r.label_putaran || labelPutaran(r.putaran)}</span><b>${r.nama}</b><small>${nikSamar(r.nik)} · ${r.pokja_nama} · ${[r.kabkota, r.provinsi].filter(Boolean).join(', ')}</small></div>
+    <div class="sl-kepala"><span class="sl-pita">Supermonev · ${r.label_putaran || labelPutaran(r.putaran)}</span><b>${r.nama}</b><small>${tampilNik(r.nik)} · ${r.pokja_nama} · ${[r.kabkota, r.provinsi].filter(Boolean).join(', ')}</small></div>
     <div class="sl-isi tiga">
       <div class="sl-kotak hasil"><small>1 · Keberhasilan</small><span class="sl-lencana">${h.l || '—'}</span><p>${h.k || ''}</p>
         <p class="sl-redup">Usaha ${r.usaha_berjalan ? 'berjalan' : 'tidak berjalan'}${r.usaha_berjalan ? (r.usaha_berubah ? ' · berubah ke: ' + (r.usaha_baru || '—') : ' · jenis usaha sama') : ''}</p></div>
@@ -162,7 +165,7 @@ async function buatPptx(kel, { foto = true, judul = 'Laporan Supermonev', ket = 
     const h = HASIL[r.hasil] || { l: '—', t: '#E8ECF1', x: '#3A4656', c: '#8A96A3', k: '' };
     // ---- slide 1: keberhasilan, keuangan, kendala
     const s1 = p.addSlide();
-    kepala(s1, r, `${nikSamar(r.nik)}\n${r.pokja_nama || ''} · ${[r.kabkota, r.provinsi].filter(Boolean).join(', ')}`);
+    kepala(s1, r, `${tampilNik(r.nik)}\n${r.pokja_nama || ''} · ${[r.kabkota, r.provinsi].filter(Boolean).join(', ')}`);
     kotak(s1, 0.5, 1.5, 3.9, 5.3, '1 · Keberhasilan');
     s1.addShape(p.ShapeType.roundRect, { x: 0.75, y: 2.05, w: 3.4, h: 0.9, fill: { color: hx(h.t) }, line: { color: hx(h.c), width: 1.5 }, rectRadius: 0.12 });
     s1.addText(h.l, { x: 0.75, y: 2.05, w: 3.4, h: 0.9, fontFace: F, fontSize: 20, bold: true, color: hx(h.x), align: 'center', valign: 'middle' });
@@ -246,6 +249,7 @@ export async function render(el) {
   const BULAN_INI = hariIni().slice(0, 7);
   const daftarBulan = Array.from({ length: 18 }, (_, i) => { const d = new Date(BULAN_INI + '-01T00:00:00'); d.setMonth(d.getMonth() - i); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); });
   const f = { bulan: BULAN_INI, putaran: '', pokja: '', hasil: '', provinsi: '' };
+  samarkanNik = false;
   const pokja = await pokjaCepat().catch(() => []);
   let rows = [], kel = [], pilih = 0, cari = '';
   el.innerHTML = String(html`
@@ -260,6 +264,7 @@ export async function render(el) {
         <select class="select" data-f="pokja" aria-label="Pokja">${opsi(pokja.filter((p) => p.kelompok === 'teknis').map((p) => [p.id, 'Pokja ' + p.nama_pendek]), '', 'Semua Pokja')}</select>
         <select class="select" data-f="hasil" aria-label="Hasil">${opsi(URUT_HASIL.map((k) => [k, HASIL[k].l]), '', 'Semua hasil')}</select>
         <select class="select" data-f="provinsi" aria-label="Provinsi">${opsi(PROVINSI, '', 'Semua provinsi')}</select>
+        <select class="select" data-nik-mode aria-label="Untuk siapa"><option value="internal">Internal Direktorat (NIK lengkap)</option><option value="luar">Untuk instansi luar (NIK disamarkan)</option></select>
         <label class="sakelar"><input type="checkbox" data-foto checked> Sertakan foto monitoring</label>
       </div></section>
     <section class="panggung" data-panggung>
@@ -305,17 +310,36 @@ export async function render(el) {
     gambarFotoSlide($('[data-slide]'));
     segarkanEfek(el);
   }
+  let sudahCari = false;
   async function muat() {
     $('[data-slide]').innerHTML = '<div class="skel" style="height:300px;width:100%;opacity:.15;border-radius:20px"></div>';
-    try { rows = await api.smvEkspor(Object.fromEntries(Object.entries(f).filter(([, v]) => v))); if (rows[0]) aturMingguan(/^Minggu/.test(rows[0].label_putaran || 'Minggu')); kel = kelompokkan(rows); pilih = 0; gambarSlide(); }
-    catch (e) { $('[data-slide]').innerHTML = String(kotakGalat(pesanGalat(e))); }
+    try {
+      rows = await api.smvEkspor(Object.fromEntries(Object.entries(f).filter(([, v]) => v)));
+      // v2.14.0: bulan ini belum ada isian terverifikasi → otomatis pindah ke bulan terakhir yang ada datanya
+      if (!rows.length && f.bulan === BULAN_INI && !sudahCari) {
+        sudahCari = true;
+        const semua = await api.smvEkspor(Object.fromEntries(Object.entries({ ...f, bulan: '' }).filter(([, v]) => v)));
+        const blnDari = (r) => r.bulan || String(r.jatuh_tempo || r.tgl_kunjungan || '').slice(0, 7);
+        const akhir = semua.map(blnDari).filter(Boolean).sort().pop();
+        if (akhir) {
+          f.bulan = akhir; rows = semua.filter((r) => blnDari(r) === akhir);
+          const sel = $('[data-f="bulan"]'); if (![...sel.options].some((o) => o.value === akhir)) sel.add(new Option(namaBulan(akhir), akhir), 1);
+          sel.value = akhir;
+          toast(`Belum ada isian terverifikasi pada ${namaBulan(BULAN_INI)}. Ditampilkan bulan terakhir yang ada datanya: ${namaBulan(akhir)}.`, 'info');
+        }
+      }
+      if (rows[0]) aturMingguan(/^Minggu/.test(rows[0].label_putaran || 'Minggu')); kel = kelompokkan(rows); pilih = 0; gambarSlide();
+    } catch (e) { $('[data-slide]').innerHTML = String(kotakGalat(pesanGalat(e))); }
   }
   const progres = (n, t, teks) => {
     const w = $('[data-progres]'); w.hidden = n >= t && !teks;
     $('[data-progres-teks]').textContent = teks || `Menyusun slide PM ${n} dari ${t}…`;
     $('[data-progres-isi]').style.setProperty('--w', Math.round((n / Math.max(1, t)) * 100) + '%');
   };
-  el.addEventListener('change', (e) => { const x = e.target.closest('[data-f]'); if (x) { f[x.dataset.f] = x.value; muat(); } });
+  el.addEventListener('change', (e) => {
+    if (e.target.matches('[data-nik-mode]')) { samarkanNik = e.target.value === 'luar'; return gambarSlide(); }
+    const x = e.target.closest('[data-f]'); if (x) { f[x.dataset.f] = x.value; muat(); }
+  });
   el.addEventListener('input', debounce((e) => { if (e.target.matches('[data-cari]')) { cari = e.target.value.trim().toLowerCase(); gambarSlide(); } }, 250));
   el.addEventListener('click', async (e) => {
     const pl = e.target.closest('[data-pilih]'); if (pl) { pilih = Number(pl.dataset.pilih); return gambarSlide(); }
@@ -335,7 +359,7 @@ export async function render(el) {
             ...URUT_HASIL.map((k) => [HASIL[k].l + ' (minggu terakhir tiap PM)', kel.filter((r) => r.hasil === k).length])] },
           { nama: 'Per Minggu', kolom: ['NAMA PM', 'NIK', 'POKJA', 'KAB/KOTA', 'PROVINSI', 'BULAN', mingguanAktif() ? 'MINGGU KE' : 'PUTARAN', 'JATUH TEMPO', 'TGL KUNJUNGAN', 'HASIL', 'USAHA BERJALAN', 'JENIS USAHA', 'PENDAPATAN KOTOR', 'PENGELUARAN',
             'PENDAPATAN BERSIH', 'SEBELUM BANTUAN', 'PERUBAHAN (%)', 'TAMBAH PEKERJA', 'KONDISI BARANG', 'MODAL USAHA', 'SUMBER MODAL', 'RINGKASAN KENDALA', 'KATEGORI KENDALA', 'PETUGAS', 'VERIFIKATOR'],
-          data: rows.map((r) => [r.nama, r.nik, r.pokja_nama, r.kabkota, r.provinsi, r.bulan || '', r.putaran, r.jatuh_tempo, r.tgl_kunjungan, HASIL[r.hasil]?.l, r.usaha_berjalan ? 'Ya' : 'Tidak', r.usaha_berubah ? 'Berubah: ' + (r.usaha_baru || '') : 'Sama',
+          data: rows.map((r) => [r.nama, tampilNik(r.nik), r.pokja_nama, r.kabkota, r.provinsi, r.bulan || '', r.putaran, r.jatuh_tempo, r.tgl_kunjungan, HASIL[r.hasil]?.l, r.usaha_berjalan ? 'Ya' : 'Tidak', r.usaha_berubah ? 'Berubah: ' + (r.usaha_baru || '') : 'Sama',
             r.pendapatan_kotor, r.pengeluaran, r.pendapatan_bersih, r.dasar_pendapatan, r.kenaikan, r.tambah_pekerja, r.kondisi_barang, r.modal_usaha, r.sumber_modal, r.ringkasan_kendala, (r.kategori_kendala || []).join('; '), r.petugas_nama, r.diverifikasi_nama]) }]);
         toast('Excel laporan Supermonev terunduh.');
       } else {
