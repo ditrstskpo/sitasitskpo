@@ -1082,6 +1082,7 @@ export async function rekapPencairan(f = {}) {
     const hit = (j) => b.filter((x) => x.jenis_bantuan === j).length, klas = {};
     b.forEach((x) => { const c = klas[x.klaster_ppks || '-'] ||= { KWU: 0, PHL: 0, PEMULANGAN: 0 }; c[x.jenis_bantuan] = (c[x.jenis_bantuan] || 0) + 1; });
     const nilai = b.reduce((a, x) => a + (Number(x.nilai_bantuan) || 0), 0);
+    const nil = (j) => b.filter((x) => x.jenis_bantuan === j).reduce((a, x) => a + (Number(x.nilai_bantuan) || 0), 0);
     const koreksi = Object.fromEntries(Object.entries(kor).filter(([kk]) => !kk.startsWith('_')));
     return { usulan_id: u.id, no_register: u.no_register, judul: u.judul, pokja_id: u.pokja_id, status: u.status, tahap_aktif: u.tahap_aktif,
       mak: koreksi.mak || (b.every((x) => x.uraian === 'BANSOS BARANG') ? '571112' : '571111'), nama_pengusul: koreksi.nama || k.nama_pendek,
@@ -1090,6 +1091,8 @@ export async function rekapPencairan(f = {}) {
       no_sk: u.no_sk, tgl_sk: u.tgl_sk, sp2d: koreksi.sp2d || [...new Set(b.map((x) => x.no_sp2d).filter(Boolean))].join(', ') || null,
       tgl_sp2d: b.map((x) => x.tgl_sp2d).filter(Boolean).sort()[0] || null, bulan_sp2d: [...new Set(b.map((x) => x.bulan_sp2d).filter(Boolean))].join(', ') || null,
       petugas_penyalur: koreksi.petugas_penyalur || db.penyaluran.filter((p) => p.usulan_id === u.id).map((p) => p.nama_petugas).join(', ') || null,
+      kapokja_nama: db.pengguna_pokja.filter((pp) => pp.pokja_id === u.pokja_id && pp.jabatan === 'kapokja').map((pp) => db.pengguna.find((x) => x.id === pp.pengguna_id)).filter((x) => x?.aktif).map((x) => x.nama).sort().join(', ') || null,
+      pokja_nama: k.nama_pendek, nilai_kwu: nil('KWU'), nilai_phl: nil('PHL'), nilai_pemulangan: nil('PEMULANGAN'),
       total_pm: b.length, klaster: Object.entries(klas).map(([kk, v]) => `${kk} (${Object.values(v).reduce((a, c) => a + c, 0)})`).join(', '), rincian: klas,
       provinsi: [...new Set(b.map((x) => x.ktp_provinsi).filter(Boolean))].join(', '), koreksi, diubah_pada: u.diubah_pada };
   }).filter((r) => (!s || [r.judul, r.no_register, r.no_sk, r.uraian].some((v) => String(v || '').toLowerCase().includes(s)))

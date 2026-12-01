@@ -200,6 +200,8 @@ function siapkan() {
     const b = bnba(j.bnba_id);
     if (!urutPm.has(j.bnba_id)) urutPm.set(j.bnba_id, urutPm.size);
     const pm = urutPm.get(j.bnba_id), w = j.putaran;
+    // v2.13.0: agar rincian klaster menampilkan ketiga status — sebagian PM belum pernah dimonev, sebagian berhenti setelah minggu ke-2
+    if (st === 'terverifikasi' && (pm % 7 === 3 || (pm % 7 === 5 && w > 2))) return;
     const umur = Math.max(0, Math.round((Date.parse(hi) - Date.parse(j.jatuh_tempo)) / 864e5));
     if (!pid) return;
     D.smv_tugas.push({ id: I.uid(), bnba_id: j.bnba_id, putaran: j.putaran, petugas_id: pid, ditugaskan_oleh: kSmv, ditugaskan_nama: 'Kapokja Supermonev',
@@ -551,6 +553,48 @@ export async function smvDashboard(f = {}) {
     tahun: [...new Set(d().supermonev.filter((s) => s.status === 'terverifikasi').map((s) => Number(String(s.tgl_kunjungan || s.diverifikasi_pada).slice(0, 4))))].sort(),
     boleh_verifikasi: verifikator(), boleh_tugaskan: bolehTugaskan(), cfg: cfg(),
   };
+}
+// v2.13.0: PM per klaster + status monitoring (meniru app.smv_pm_status di SQL).
+//   lanjut = sudah pernah dimonev & masih berlanjut; berhenti = pernah dimonev tetapi >1 jadwal terakhir yang jatuh tempo tidak terisi; belum = belum pernah dimonev.
+const LABEL_JENIS = { KWU: 'Kewirausahaan (KWU)', PHL: 'Sembako / Kebersihan / Nutrisi', PEMULANGAN: 'Pemulangan / Transportasi' };
+const LABEL_UMUR = ['', '< 18 tahun', '18–25 tahun', '26–35 tahun', '36–45 tahun', '46–55 tahun', '56–65 tahun', '> 65 tahun', 'Belum diisi'];
+function umurOrd(tglLahir) {
+  if (!tglLahir) return 8;
+  const lh = new Date(tglLahir + 'T00:00:00Z'), n = new Date(hariIni() + 'T00:00:00Z');
+  let u = n.getUTCFullYear() - lh.getUTCFullYear();
+  if (n.getUTCMonth() < lh.getUTCMonth() || (n.getUTCMonth() === lh.getUTCMonth() && n.getUTCDate() < lh.getUTCDate())) u--;
+  return u < 18 ? 1 : u <= 25 ? 2 : u <= 35 ? 3 : u <= 45 ? 4 : u <= 55 ? 5 : u <= 65 ? 6 : 7;
+}
+function pmStatus(f = {}) {
+  const pmax = new Map();
+  jadwal(hariIni()).forEach((j) => pmax.set(j.bnba_id, Math.max(pmax.get(j.bnba_id) || 0, j.putaran)));
+  const terakhir = new Map();
+  d().supermonev.filter((s) => s.status === 'terverifikasi').forEach((s) => terakhir.set(s.bnba_id, Math.max(terakhir.get(s.bnba_id) || 0, s.putaran)));
+  const out = [];
+  for (const [id, pm] of pmax) {
+    const b = bnba(id);
+    if (!b || (f.pokja && b.pokja_id !== f.pokja) || (f.provinsi && (b.dom_provinsi || b.ktp_provinsi) !== f.provinsi)) continue;
+    const pl = terakhir.get(id);
+    out.push({ klaster: b.klaster_ppks || 'Belum diisi', jenis: LABEL_JENIS[b.jenis_bantuan] || b.jenis_bantuan || 'Belum diisi', jk: b.jenis_kelamin || 'Belum diisi',
+      umur_ord: umurOrd(b.tgl_lahir), asal: b.ktp_provinsi || 'Belum diisi', st: pl == null ? 'belum' : pm - pl <= 1 ? 'lanjut' : 'berhenti' });
+  }
+  return out;
+}
+const kelompokSt = (rows, kunci, urut) => {
+  const m = new Map();
+  rows.forEach((r) => { const k = kunci(r), x = m.get(k) || { label: k, n: 0, lanjut: 0, berhenti: 0, belum: 0, o: urut ? urut(r) : 0 }; x.n++; x[r.st]++; m.set(k, x); });
+  return [...m.values()].sort((a, b) => (urut ? a.o - b.o : b.n - a.n || a.label.localeCompare(b.label, 'id'))).map(({ o, ...x }) => x);
+};
+export async function smvKlasterPm(f = {}) {
+  await jeda(120); siapkan(); butuhPeg();
+  return kelompokSt(pmStatus(f).filter((r) => !f.klaster || r.klaster === f.klaster), (r) => r.klaster);
+}
+export async function smvRincianKlaster(klaster, f = {}) {
+  await jeda(120); siapkan(); butuhPeg();
+  const s = pmStatus(f).filter((r) => r.klaster === klaster);
+  return { klaster, total: s.length, status: { lanjut: s.filter((r) => r.st === 'lanjut').length, berhenti: s.filter((r) => r.st === 'berhenti').length, belum: s.filter((r) => r.st === 'belum').length },
+    jenis_bantuan: kelompokSt(s, (r) => r.jenis), jenis_kelamin: kelompokSt(s, (r) => r.jk),
+    kelompok_umur: kelompokSt(s, (r) => LABEL_UMUR[r.umur_ord], (r) => r.umur_ord), asal_ktp: kelompokSt(s, (r) => r.asal) };
 }
 export async function smvEkspor(f = {}) {
   await jeda(160); siapkan(); butuhPeg();

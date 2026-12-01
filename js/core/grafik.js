@@ -37,13 +37,14 @@ const kosongGrafik = (teks = 'Belum ada data terverifikasi untuk filter ini.') =
   html`<div class="grafik-kosong"><span>${teks}</span></div>`;
 
 /** Batang mendatar (HTML). Satu seri → tanpa kotak legenda; nilai di ujung batang. */
-export function batang(data, { label = 'label', nilai = 'n', format = angka, warna = PALET[0], maks = 10, tipLabel = '' } = {}) {
+export function batang(data, { label = 'label', nilai = 'n', format = angka, warna = PALET[0], maks = 10, tipLabel = '', kunci = null, aktif = null } = {}) {
   const d = (data || []).filter((x) => Number(x[nilai]) > 0).slice(0, maks);
   if (!d.length) return kosongGrafik();
   const top = Math.max(...d.map((x) => Number(x[nilai]) || 0), 1);
   return html`<div class="g-batang" role="list">${d.map((x, i) => {
     const v = Number(x[nilai]) || 0, w = Math.max(1.5, (v / top) * 100);
-    return html`<div class="g-baris" role="listitem" tabindex="0" data-tip="${x[label]}: ${format(v)}${tipLabel ? ' ' + tipLabel : ''}" style="--w:${w}%;--c:${x._warna || warna};--i:${i}">
+    const kl = kunci ? String(x[kunci] ?? x[label]) : null;   // bila ada: batang bisa diklik (data-kunci)
+    return html`<div class="g-baris${kl ? ' g-klik' : ''}${kl && kl === aktif ? ' aktif' : ''}" role="${kl ? 'button' : 'listitem'}" tabindex="0" ${raw(kl ? `data-kunci="${esc(kl)}" aria-pressed="${kl === aktif}"` : '')} data-tip="${x[label]}: ${format(v)}${tipLabel ? ' ' + tipLabel : ''}${kl ? ' — klik untuk rincian' : ''}" style="--w:${w}%;--c:${x._warna || warna};--i:${i}">
       <span class="g-label">${x[label]}</span><span class="g-trek"><span class="g-isi"></span></span><span class="g-nilai">${format(v)}</span></div>`;
   })}</div>`;
 }

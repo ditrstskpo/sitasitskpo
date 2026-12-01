@@ -1,0 +1,45 @@
+/* v2.13.0 — legenda peta 5 kategori & rincian PM per klaster Supermonev */
+
+/* Legenda peta: 5 kategori warna yang tegas */
+.peta-kategori { list-style: none; margin: 16px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px 18px; font-size: .8125rem; color: var(--teks); }
+.peta-kategori li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 6px 8px; border-radius: 10px; }
+.peta-kategori li.kosong { opacity: .55; }
+.peta-kategori i { width: 22px; height: 14px; border-radius: 4px; box-shadow: 0 0 0 1px rgba(11,31,23,.28) inset; }
+.peta-kategori b { color: var(--judul); font-weight: 700; }
+.peta-kategori em { font-style: normal; color: var(--redup); margin-left: 4px; }
+.peta-kategori small { font-variant-numeric: tabular-nums; color: var(--redup); white-space: nowrap; }
+.peta-kategori.gelap { color: var(--gelap-teks2); }
+.peta-kategori.gelap b { color: var(--gelap-teks); }
+.peta-kategori.gelap em, .peta-kategori.gelap small { color: var(--gelap-teks2); }
+.peta-kategori.gelap i { box-shadow: 0 0 0 1px rgba(255,255,255,.55) inset; }
+
+/* Batang yang bisa diklik */
+.g-klik { cursor: pointer; }
+.g-klik:focus-visible { outline: 2px solid var(--hijau); }
+.g-klik.aktif { background: var(--hijau-tint); box-shadow: 0 0 0 1px var(--hijau-garis) inset; }
+.g-klik.aktif .g-label { color: var(--hijau); }
+
+/* Panel rincian klaster */
+.rincian-klaster { margin-bottom: 24px; scroll-margin-top: 88px; animation: muncul-naik .4s var(--ease) both; }
+.rk-kepala { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.rk-kepala h3 { margin: 0; }
+.rk-status { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 16px 0 10px; }
+.rk-st { display: grid; gap: 2px; padding: 14px 16px; border-radius: 16px; background: var(--latar); border-left: 5px solid var(--c); }
+.rk-st b { font-size: 1.75rem; line-height: 1.1; color: var(--judul); font-variant-numeric: tabular-nums; }
+.rk-st span { font-weight: 600; color: var(--judul); font-size: .875rem; }
+.rk-st small { color: var(--redup); font-size: .75rem; }
+.rk-ket { font-size: .8125rem; color: var(--redup); margin: 0 0 12px; }
+.rk-ket b { color: var(--teks); }
+.rk-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 32px; margin-top: 18px; }
+.rk-grid h4 { margin: 0 0 10px; font-size: .9375rem; color: var(--judul); }
+.rincian-klaster .tb-trek i { width: var(--w); transition: none; }
+.rincian-klaster .tumpuk-baris { grid-template-columns: 150px minmax(0, 1fr) 44px; }
+@keyframes muncul-naik { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@media (max-width: 860px) {
+  .rk-status, .rk-grid { grid-template-columns: minmax(0, 1fr); }
+  .rincian-klaster .tumpuk-baris { grid-template-columns: 110px minmax(0, 1fr) 36px; }
+}
+@media (prefers-reduced-motion: reduce) { .rincian-klaster { animation: none; } }
+/* .tumpuk juga dipakai halaman depan (tinggi 560px); di rincian harus setinggi isinya */
+.rincian-klaster .tumpuk, .rincian-klaster .rinci-tumpuk { height: auto; perspective: none; align-content: start; }
+.grafik-kartu .tumpuk { height: auto; perspective: none; }

@@ -6,7 +6,7 @@ import { swr, hapusCache, bus } from '../core/store.js';
 import { judulHalaman, kosong, kotakGalat, skelTabel, hitungNaik, pasangReveal, pesanGalat, toast, tombolMuat, bukaModal } from '../core/ui.js';
 import { kpi, opsi, tabs, namaUnduhan, pokjaCepat } from '../core/komp.js';
 import { MAK, KLASTER, rupiah } from '../core/bnba.js';
-import { unduhExcel } from '../core/xlsx.js';
+import { buatExcelRekap } from '../core/rekap-excel.js';
 import * as P from '../core/peran.js';
 
 const KOREKSI = [['mak', 'Mata Anggaran (MAK)'], ['nama', 'Nama Pengusul'], ['uraian', 'Uraian Bantuan'], ['kota_kab', 'Kota / Kab'], ['nilai_bantuan', 'Nilai Bantuan'], ['sp2d', 'Nomor SP2D'], ['petugas_penyalur', 'Petugas Penyalur']];
@@ -109,17 +109,11 @@ export async function render(el, { path, sesi: s }) {
     if (e.target.closest('[data-cetak]')) return window.print();
     if (e.target.closest('[data-ulang]')) return muat();
     if (e.target.closest('[data-ekspor]')) {
-      const baris = rows.map((r, i) => {
-        const o = { NO: i + 1, MAK: r.mak, NAMA: r.nama_pengusul, URAIAN: r.uraian, 'KOTA/KAB': r.kota_kab, KWU: r.kwu, 'SEMBAKO/KEBERSIHAN DIRI/NUTRISI': r.phl, 'PEMULANGAN/TRANSPORTASI': r.pemulangan,
-          'NILAI BANTUAN': Number(r.nilai_bantuan || 0), 'NO SK': r.no_sk || '', 'Tanggal SK': r.tgl_sk || '', SP2D: r.sp2d || '', 'Tanggal SP2D': r.tgl_sp2d || '', 'Petugas Penyalur': r.petugas_penyalur || '',
-          POKJA: r.nama_pengusul, 'TOTAL PM': r.total_pm, KLASTER: r.klaster || '' };
-        let jml = 0;
-        KLASTER.forEach((kl) => ['KWU', 'PHL'].forEach((j) => { const v = r.rincian?.[kl]?.[j] || 0; jml += v; o[`${kl} ${j === 'PHL' ? 'SEMBAKO' : 'KWU'}`] = v; }));
-        o.JUMLAH = jml; o['NO. REGISTER'] = r.no_register; o['DIKOREKSI'] = Object.keys(r.koreksi || {}).join(', ');
-        return o;
-      });
-      await unduhExcel(namaUnduhan('Rekap-Data-Pencairan'), [{ nama: 'DATA ATENSI', baris }]);
-      api.catatEkspor('rekap_pencairan', baris.length, f).catch(() => {});
+      // v2.13.0: format sama dengan 2026-DATA ATENSI RSTSKPO.xlsx (NAMA = Kapokja pengusul SK; rumus Excel asli)
+      const blob = buatExcelRekap(rows);
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = namaUnduhan('Rekap-Data-Pencairan') + '.xlsx';
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      api.catatEkspor('rekap_pencairan', rows.length, f).catch(() => {});
     }
   });
   el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('[data-koreksi]')) e.target.click(); });

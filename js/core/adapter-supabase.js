@@ -370,7 +370,7 @@ export const catatEkspor = (modul, jumlah, filter = {}) => rpc('catat_ekspor', {
 
 // ---------------------------------------------------------------- Rekap Data Pencairan
 export async function rekapPencairan({ q, pokja, mak, bulan } = {}) {
-  let qr = sb.from('rekap_pencairan_v').select('*');
+  let qr = sb.from('rekap_pencairan_ekspor_v').select('*');
   const s = bersihCari(q);
   if (s) qr = qr.or(`judul.ilike.*${s}*,no_register.ilike.*${s}*,no_sk.ilike.*${s}*,uraian.ilike.*${s}*`);
   if (pokja) qr = qr.eq('pokja_id', pokja);
@@ -522,6 +522,8 @@ export const smvUbahRingkasan = (id, ringkasan) => rpc('smv_ubah_ringkasan', { p
 export const smvDaftar = (f = {}) => rpc('smv_daftar', { p_filter: f });
 export const smvRiwayatPm = (bnba) => rpc('smv_riwayat_pm', { p_bnba: bnba });
 export const smvDashboard = (f = {}) => rpc('smv_dashboard', { p_filter: f });
+export const smvKlasterPm = (f = {}) => rpc('smv_klaster_pm', { p_filter: f });
+export const smvRincianKlaster = (klaster, f = {}) => rpc('smv_rincian_klaster', { p_klaster: klaster, p_filter: f });
 export const smvEkspor = (f = {}) => rpc('smv_ekspor', { p_filter: f });
 export const aturSupermonev = (cfg) => rpc('atur_supermonev', { p_cfg: cfg });
 export const belanjaDaftar = (f = {}) => rpc('belanja_daftar', { p_filter: f });

@@ -5,7 +5,6 @@
 // • Bila berkas belum dipasang, tampil KARTOGRAM 3D (ubin per provinsi, tinggi kolom = jumlah) yang diberi
 //   label jelas sebagai tampilan sementara — bukan gambar peta buatan.
 import { html, raw, angka } from './util.js';
-import { RAMPA, RAMPA_GELAP } from './grafik.js';
 
 const SUMBER = 'Indonesia GeoJSON & TopoJSON Maps (38 Provinces), CC BY 4.0';
 
@@ -55,9 +54,22 @@ function topoKeGeo(t) {
 const idFitur = (f) => String(f.id ?? f.properties?.id ?? f.properties?.ID ?? '');
 const namaFitur = (f) => f.properties?.name || f.properties?.Propinsi || f.properties?.PROVINSI || f.properties?.provinsi || idFitur(f);
 
-function tingkat(n, maks) {
-  if (!n) return -1;
-  return Math.min(4, Math.floor((n / Math.max(maks, 1)) * 5 - 1e-9));
+// v2.13.0: 5 kategori warna yang jelas (bukan skala bertingkat yang membuat beberapa provinsi bernilai sama
+// masuk kelompok berbeda): 0 → hijau tua; ada isi tapi di luar tiga terbanyak → biru muda;
+// terbanyak ke-3 → kuning; terbanyak ke-2 → oranye; terbanyak ke-1 → merah.
+// "Terbanyak ke-1/2/3" = tiga NILAI tertinggi yang berbeda; provinsi dengan nilai sama masuk kategori yang sama.
+export const KATEGORI_PETA = [
+  { kode: 'nol', warna: '#1B5E43', nama: 'Belum ada' },
+  { kode: 'lain', warna: '#63B7EC', nama: 'Ada isinya (di luar 3 terbanyak)' },
+  { kode: 'k3', warna: '#F4D03F', nama: 'Terbanyak ke-3' },
+  { kode: 'k2', warna: '#F28C28', nama: 'Terbanyak ke-2' },
+  { kode: 'k1', warna: '#E5484D', nama: 'Terbanyak ke-1' },
+];
+/** Hitung kategori setiap nilai. Kembalian: { kat(n) → indeks 0–4, nilaiTop: [nilai ke-1, ke-2, ke-3] }. */
+export function klasifikasiPeta(nilai) {
+  const top = [...new Set(nilai.map((x) => Number(x) || 0).filter((x) => x > 0))].sort((a, b) => b - a).slice(0, 3);
+  const kat = (n) => { n = Number(n) || 0; if (n <= 0) return 0; const r = top.indexOf(n); return r < 0 ? 1 : 4 - r; };
+  return { kat, top };
 }
 
 /**
@@ -66,20 +78,22 @@ function tingkat(n, maks) {
  */
 export async function gambarPeta(el, { data = [], label = 'Jumlah', gelap = true } = {}) {
   const peta = Object.fromEntries((data || []).filter((x) => x.kode_peta).map((x) => [String(x.kode_peta), x]));
-  const maks = Math.max(1, ...Object.values(peta).map((x) => Number(x.n) || 0));
-  const rampa = gelap ? RAMPA_GELAP : RAMPA;
+  const kl = klasifikasiPeta(Object.values(peta).map((x) => x.n));
   const geo = await muatBerkasPeta();
-  el.innerHTML = String(geo ? petaAsli(geo, peta, maks, rampa, label, gelap) : kartogram(peta, maks, rampa, label, gelap));
+  el.innerHTML = String(geo ? petaAsli(geo, peta, kl, label, gelap) : kartogram(peta, kl, label, gelap));
 }
 
-function legenda(maks, rampa, label, gelap) {
-  const batas = [0, 1, 2, 3, 4].map((i) => Math.ceil(((i + 1) / 5) * maks));
-  return html`<div class="peta-legenda"><span>${label}:</span>
-    <i style="background:${gelap ? 'rgba(255,255,255,.12)' : '#EEF1F4'}"></i><small>0</small>
-    ${rampa.map((c, i) => html`<i style="background:${c}"></i><small>${i === 4 ? '≤ ' + angka(batas[i]) : '≤ ' + angka(batas[i])}</small>`)}</div>`;
+function legenda(peta, kl, label, gelap, jumlahProv) {
+  const per = [0, 0, 0, 0, 0], daftar = Object.values(peta);
+  daftar.forEach((x) => { if ((Number(x.n) || 0) > 0) per[kl.kat(x.n)]++; });
+  per[0] = Math.max(0, jumlahProv - per.slice(1).reduce((a, b) => a + b, 0));
+  const nilai = (i) => (i >= 2 ? (kl.top[4 - i] != null ? `${angka(kl.top[4 - i])} ${label}` : 'belum ada') : '');
+  const baris = [4, 3, 2, 1, 0].map((i) => html`<li class="${per[i] ? '' : 'kosong'}"><i style="background:${KATEGORI_PETA[i].warna}"></i>
+    <span><b>${KATEGORI_PETA[i].nama}</b>${i >= 2 ? html` <em>${nilai(i)}</em>` : ''}</span><small>${angka(per[i])} provinsi</small></li>`);
+  return html`<ul class="peta-kategori ${gelap ? 'gelap' : ''}" aria-label="Keterangan warna peta">${baris}</ul>`;
 }
 
-function petaAsli(geo, peta, maks, rampa, label, gelap) {
+function petaAsli(geo, peta, kl, label, gelap) {
   // proyeksi equirectangular dengan koreksi lintang (Indonesia dekat khatulistiwa)
   let x0 = 180, x1 = -180, y0 = 90, y1 = -90;
   const tiap = (g, fn) => (g.type === 'Polygon' ? g.coordinates.forEach((r) => r.forEach(fn)) : g.coordinates.forEach((p) => p.forEach((r) => r.forEach(fn))));
@@ -91,42 +105,42 @@ function petaAsli(geo, peta, maks, rampa, label, gelap) {
     return g.type === 'Polygon' ? g.coordinates.map(ring).join('') : g.coordinates.map((p) => p.map(ring).join('')).join('');
   };
   const pathAll = geo.features.filter((f) => f.geometry).map((f) => {
-    const id = idFitur(f), x = peta[id], n = Number(x?.n) || 0, t = tingkat(n, maks);
-    const isi = t < 0 ? (gelap ? 'rgba(255,255,255,.12)' : '#EEF1F4') : rampa[t];
-    return { d: jalur(f.geometry), isi, tip: `${x?.provinsi || namaFitur(f)} — ${label}: ${angka(n)}` };
+    const id = idFitur(f), x = peta[id], n = Number(x?.n) || 0, c = kl.kat(n);
+    return { d: jalur(f.geometry), isi: KATEGORI_PETA[c].warna, tip: `${x?.provinsi || namaFitur(f)} — ${label}: ${angka(n)} · ${KATEGORI_PETA[c].nama}` };
   });
   return html`<div class="peta peta-3d ${gelap ? 'gelap' : ''}" data-tilt-peta>
     <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Peta sebaran ${label} per provinsi">
       <g class="peta-tebal" aria-hidden="true">${pathAll.map((p) => html`<path d="${p.d}"></path>`)}</g>
       <g class="peta-muka">${pathAll.map((p) => html`<path d="${p.d}" fill="${p.isi}" tabindex="0" data-tip="${p.tip}"><title>${p.tip}</title></path>`)}</g>
     </svg></div>
-    ${legenda(maks, rampa, label, gelap)}<p class="peta-sumber">Sumber peta: ${SUMBER}</p>`;
+    ${legenda(peta, kl, label, gelap, geo.features.filter((f) => f.geometry).length)}<p class="peta-sumber">Sumber peta: ${SUMBER}</p>`;
 }
 
-function kartogram(peta, maks, rampa, label, gelap) {
+function kartogram(peta, kl, label, gelap) {
   // proyeksi miring: kolom → (34, -6), baris → (12, 20), tinggi → (0, -1)
+  const maks = Math.max(1, ...Object.values(peta).map((x) => Number(x.n) || 0));
   const ax = [34, -6], ay = [13, 21], s = 0.82, hMaks = 92;
   const P = (c, r) => [40 + c * ax[0] + r * ay[0], 150 + c * ax[1] + r * ay[1]];
   const gel = (hex, f) => { const v = parseInt(hex.slice(1), 16); return `rgb(${Math.min(255, Math.round(((v >> 16) & 255) * f))},${Math.min(255, Math.round(((v >> 8) & 255) * f))},${Math.min(255, Math.round((v & 255) * f))})`; };
   const urut = [...UBIN].sort((a, b) => a[3] - b[3] || a[2] - b[2]);
   const ubin = urut.map(([id, sing, c, r]) => {
-    const x = peta[id], n = Number(x?.n) || 0, t = tingkat(n, maks), h = n ? Math.max(6, (n / maks) * hMaks) : 2;
-    const warna = t < 0 ? (gelap ? '#3C5E50' : '#D9E0E6') : rampa[t];
+    const x = peta[id], n = Number(x?.n) || 0, kt = kl.kat(n), h = n ? Math.max(6, (n / maks) * hMaks) : 2;
+    const warna = KATEGORI_PETA[kt].warna;
     const [ax0, ay0] = P(c, r), [bx, by] = P(c + s, r), [cx, cy] = P(c + s, r + s), [dx, dy] = P(c, r + s);
     const atas = `M${ax0},${ay0 - h} L${bx},${by - h} L${cx},${cy - h} L${dx},${dy - h} Z`;
     const depan = `M${dx},${dy} L${cx},${cy} L${cx},${cy - h} L${dx},${dy - h} Z`;
     const kanan = `M${bx},${by} L${cx},${cy} L${cx},${cy - h} L${bx},${by - h} Z`;
-    const tip = `${x?.provinsi || sing} — ${label}: ${angka(n)}`;
+    const tip = `${x?.provinsi || sing} — ${label}: ${angka(n)} · ${KATEGORI_PETA[kt].nama}`;
     return html`<g class="ubin3d ${n ? 'isi' : ''}" tabindex="0" data-tip="${tip}" style="--i:${c + r}"><title>${tip}</title>
-      <path d="${kanan}" fill="${gel(warna.startsWith('#') ? warna : '#3C5E50', 0.66)}"></path>
-      <path d="${depan}" fill="${gel(warna.startsWith('#') ? warna : '#3C5E50', 0.82)}"></path>
+      <path d="${kanan}" fill="${gel(warna, 0.66)}"></path>
+      <path d="${depan}" fill="${gel(warna, 0.82)}"></path>
       <path d="${atas}" fill="${warna}"></path>
       ${n ? html`<text x="${(ax0 + cx) / 2}" y="${(ay0 + cy) / 2 - h + 3}" text-anchor="middle">${sing}</text>` : ''}</g>`;
   });
   const top = Object.values(peta).sort((a, b) => b.n - a.n).slice(0, 5);
   return html`<div class="peta kartogram ${gelap ? 'gelap' : ''}" data-tilt-peta>
       <svg viewBox="0 0 720 360" role="img" aria-label="Kartogram 3D sebaran ${label} per provinsi">${ubin}</svg></div>
-    ${legenda(maks, rampa, label, gelap)}
+    ${legenda(peta, kl, label, gelap, UBIN.length)}
     ${top.length ? html`<ol class="peta-top">${top.map((x) => html`<li><b>${x.provinsi}</b><span>${angka(x.n)}</span></li>`)}</ol>` : ''}
     <p class="peta-sumber">Tampilan sementara berupa kartogram (satu ubin per provinsi, tinggi kolom = jumlah). Peta Indonesia asli tampil otomatis setelah berkas
       <code>assets/peta/indonesia-38.geojson</code> (${SUMBER}) dipasang.</p>`;

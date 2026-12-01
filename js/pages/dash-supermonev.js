@@ -51,7 +51,8 @@ export async function render(el, { sesi: s }) {
     </section>
     <div class="grid grid-2" style="margin-bottom:24px"><div data-g="pokja"></div><div data-g="putaran"></div></div>
     <div class="grid grid-2" style="margin-bottom:24px"><div data-g="kendala"></div><div data-g="terbaru"></div></div>
-    <div class="grid grid-2" style="margin-bottom:24px"><div data-g="klaster"></div><div data-g="petugas"></div></div>`);
+    <div class="grid grid-2" style="margin-bottom:24px"><div data-g="klaster"></div><div data-g="petugas"></div></div>
+    <div data-rincian hidden></div>`);
   pasangEfek(el);
   const $ = (q) => el.querySelector(q);
 
@@ -110,8 +111,6 @@ export async function render(el, { sesi: s }) {
     el.querySelector('[data-g="terbaru"]').innerHTML = String(kartuGrafik('Ringkasan Kendala Terbaru', 'Ringkasan otomatis yang sudah diperiksa Kapokja Supermonev',
       d.kendala_terbaru.length ? html`<div class="kutipan-daftar">${d.kendala_terbaru.map((k) => html`<blockquote class="kutipan" style="--c:${HASIL[k.hasil]?.c || '#8A96A3'}">
         <p>${k.ringkasan}</p><footer><b>${k.nama}</b> · ${k.kabkota || ''} ${lencanaHasil(k.hasil)}</footer></blockquote>`)}</div>` : kosong({ ikonNama: 'msg', judul: 'Belum ada kendala tercatat' }), { tunda: 60 }));
-    el.querySelector('[data-g="klaster"]').innerHTML = String(kartuGrafik('Isian per Klaster PPKS', 'Jumlah isian terverifikasi (dan yang berhasil) per klaster',
-      html`${batang(d.per_klaster.map((x) => ({ ...x, label: x.label + ` (${angka(x.berhasil)} berhasil)` })), { warna: '#3E66B3', tipLabel: 'isian' })}${tabelGrafik(d.per_klaster, [['label', 'Klaster'], ['n', 'Isian', angka], ['berhasil', 'Berhasil', angka]])}`));
     const bl = d.belanja || {};
     el.querySelector('[data-g="petugas"]').innerHTML = String(kartuGrafik('Kinerja Petugas & Verifikasi Belanja', 'Penugasan per petugas dan kelengkapan bukti belanja / BAST',
       html`<div class="table-wrap"><table class="tbl ringkas"><thead><tr><th>Petugas</th><th class="kanan">Ditugaskan</th><th class="kanan">Selesai</th><th>Progres</th></tr></thead><tbody>
@@ -122,15 +121,80 @@ export async function render(el, { sesi: s }) {
         <a class="btn btn-ghost btn-sm" href="#/verifikasi-belanja">Buka ${raw(ikon('arrow-right', 16))}</a></div>`, { tunda: 60 }));
     segarkanEfek(el);
   }
+  // ---- v2.13.0: PM per Klaster PPKS (klik batang → rincian) ----
+  const ST = [['lanjut', 'Sudah dimonev & berlanjut', '#17824A'], ['berhenti', 'Pernah dimonev, tidak dilanjutkan', '#C99A0E'], ['belum', 'Belum pernah dimonev', '#D9644A']];
+  let klasterPilih = '', dataKlaster = [];
+  const ffAktif = () => Object.fromEntries(Object.entries(f).filter(([k, v]) => v && ['pokja', 'provinsi', 'klaster'].includes(k)));
+  function gambarKlaster(rows) {
+    dataKlaster = rows || [];
+    if (klasterPilih && !dataKlaster.some((x) => x.label === klasterPilih)) { klasterPilih = ''; tutupRincian(); }
+    el.querySelector('[data-g="klaster"]').innerHTML = String(kartuGrafik('PM per Klaster PPKS', 'Jumlah PM yang jadwal monitoringnya sudah jatuh tempo. Klik salah satu batang untuk melihat rinciannya di bawah.',
+      html`${batang(dataKlaster, { warna: '#3E66B3', tipLabel: 'PM', kunci: 'label', aktif: klasterPilih })}
+        ${tabelGrafik(dataKlaster, [['label', 'Klaster'], ['n', 'PM', angka], ['lanjut', 'Berlanjut', angka], ['berhenti', 'Tidak dilanjutkan', angka], ['belum', 'Belum pernah', angka]])}`));
+    segarkanEfek(el.querySelector('[data-g="klaster"]'));
+  }
+  const barisSt = (rows, { maks = 0, lainnya = false } = {}) => {
+    let r = rows || [];
+    if (maks && r.length > maks) {
+      const sisa = r.slice(maks - 1).reduce((a, x) => ({ label: 'Lainnya', n: a.n + x.n, lanjut: a.lanjut + x.lanjut, berhenti: a.berhenti + x.berhenti, belum: a.belum + x.belum }), { label: 'Lainnya', n: 0, lanjut: 0, berhenti: 0, belum: 0 });
+      r = [...r.slice(0, maks - 1), sisa];
+    }
+    const top = Math.max(...r.map((x) => x.n), 1);
+    if (!r.length) return html`<p class="redup">Belum ada data.</p>`;
+    return html`<div class="tumpuk rinci-tumpuk">${r.map((x, i) => html`<div class="tumpuk-baris" style="--i:${i}"><span class="tb-nm" title="${x.label}">${x.label}</span>
+      <span class="tb-trek">${ST.filter(([k]) => x[k] > 0).map(([k, l, c]) => html`<i style="--w:${(x[k] / top) * 100}%;--c:${c}" data-tip="${l}: ${angka(x[k])} PM" tabindex="0"></i>`)}</span><b>${angka(x.n)}</b></div>`)}</div>`;
+  };
+  function tutupRincian() { const w = $('[data-rincian]'); w.hidden = true; w.innerHTML = ''; }
+  function gambarRincian(r) {
+    const w = $('[data-rincian]'), tot = Math.max(r.total, 1);
+    w.hidden = false;
+    w.innerHTML = String(html`<section class="card rincian-klaster" aria-live="polite">
+      <div class="rk-kepala"><div><h3>Rincian klaster: ${r.klaster}</h3><p class="ket">${angka(r.total)} PM yang jadwal monitoringnya sudah jatuh tempo</p></div>
+        <button class="btn btn-ghost btn-sm" data-tutup-rincian>${raw(ikon('x', 16))} Tutup</button></div>
+      <div class="rk-status">${ST.map(([k, l, c]) => html`<div class="rk-st" style="--c:${c}"><b>${angka(r.status[k])}</b><span>${l}</span><small>${angka(Math.round(r.status[k] / tot * 1000) / 10)}% dari klaster ini</small></div>`)}</div>
+      <p class="rk-ket"><b>Berlanjut</b>: sudah pernah dimonev dan jadwal terbarunya masih terisi. <b>Tidak dilanjutkan</b>: sudah pernah dimonev tetapi dua jadwal terakhir yang sudah jatuh tempo tidak terisi. <b>Belum pernah</b>: belum ada isian monitoring yang terverifikasi.</p>
+      <div class="legenda-mini">${ST.map(([, l, c]) => html`<span><i style="background:${c}"></i>${l}</span>`)}</div>
+      <div class="rk-grid">
+        <div><h4>Jenis bantuan</h4>${barisSt(r.jenis_bantuan)}</div>
+        <div><h4>Jenis kelamin</h4>${barisSt(r.jenis_kelamin)}</div>
+        <div><h4>Kelompok umur</h4>${barisSt(r.kelompok_umur)}</div>
+        <div><h4>Asal daerah (provinsi pada KTP)</h4>${barisSt(r.asal_ktp, { maks: 9 })}</div>
+      </div></section>`);
+    segarkanEfek(w);
+  }
+  async function bukaRincian(klaster) {
+    klasterPilih = klaster; gambarKlaster(dataKlaster);
+    const w = $('[data-rincian]'); w.hidden = false;
+    w.innerHTML = String(html`<section class="card rincian-klaster"><div class="skel" style="height:220px;border-radius:16px"></div></section>`);
+    w.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' });
+    try { gambarRincian(await api.smvRincianKlaster(klaster, ffAktif())); }
+    catch (e) { w.innerHTML = String(kotakGalat(pesanGalat(e))); }
+  }
+  async function muatKlaster() {
+    const ff = ffAktif();
+    try { await swr('smv:klaster:' + JSON.stringify(ff), () => api.smvKlasterPm(ff), gambarKlaster, { ttl: 20_000 }); }
+    catch (e) { el.querySelector('[data-g="klaster"]').innerHTML = String(kartuGrafik('PM per Klaster PPKS', '', kotakGalat(pesanGalat(e)))); }
+    if (klasterPilih) bukaRincian(klasterPilih);
+  }
+  el.addEventListener('click', (e) => {
+    if (e.target.closest('[data-tutup-rincian]')) { klasterPilih = ''; tutupRincian(); gambarKlaster(dataKlaster); return; }
+    const b = e.target.closest('[data-g="klaster"] [data-kunci]');
+    if (b) { const k = b.dataset.kunci; if (k === klasterPilih) { klasterPilih = ''; tutupRincian(); gambarKlaster(dataKlaster); } else bukaRincian(k); }
+  });
+  el.addEventListener('keydown', (e) => {
+    const b = (e.key === 'Enter' || e.key === ' ') && e.target.closest('[data-g="klaster"] [data-kunci]');
+    if (b) { e.preventDefault(); b.click(); }
+  });
   async function muat() {
     const ff = Object.fromEntries(Object.entries(f).filter(([, v]) => v));
     try { await swr('smv:dash:' + JSON.stringify(ff), () => api.smvDashboard(ff), gambar, { ttl: 20_000 }); }
     catch (e) { $('[data-pita]').innerHTML = String(kotakGalat(pesanGalat(e))); }
+    muatKlaster();
   }
   el.addEventListener('change', (e) => { const x = e.target.closest('[data-f]'); if (x) { f[x.dataset.f] = x.value; muat(); } });
   el.addEventListener('click', (e) => { if (e.target.closest('[data-reset]')) { Object.keys(f).forEach((k) => { f[k] = ''; }); el.querySelectorAll('[data-f]').forEach((x) => { x.value = ''; }); muat(); } });
   const lepas = [];
-  const segar = debounce(() => { hapusCache('smv:dash'); muat(); }, 600);
+  const segar = debounce(() => { hapusCache('smv:dash'); hapusCache('smv:klaster'); muat(); }, 600);
   try { lepas.push(await api.langgananTabel('supermonev', segar)); } catch {}
   lepas.push(bus.on('realtime-pulih', segar));
   await muat();

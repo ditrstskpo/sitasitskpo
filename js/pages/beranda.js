@@ -1,13 +1,13 @@
 // Beranda / Dashboard Realisasi Bantuan (Tahap 3, PRD 5.2 & 7.5): KPI, peta sebaran 38 provinsi (3D),
 // grafik kolom 3D per klaster / bulan / Pokja, donat jenis bantuan & jenis kelamin, progres Pokja,
-// ringkasan data pendukung, notifikasi, dan peta jalan pembangunan.
+// ringkasan data pendukung, dan notifikasi.
 import { html, raw, relatif, angka, inisial, warnaDari } from '../core/util.js';
 import { ikon } from '../core/icons.js';
 import { api, modePratinjau } from '../core/api.js';
 import { ambil, dariCache, bus, hapusCache } from '../core/store.js';
 import { judulHalaman, chipPokja, kosong, pesanGalat, toast, tombolMuat, kotakGalat } from '../core/ui.js';
 import { opsi, pokjaCepat, namaUnduhan } from '../core/komp.js';
-import { MODUL, TAHAP } from '../core/menu.js';
+import { MODUL } from '../core/menu.js';
 import { JENIS_BANTUAN, KLASTER, PROVINSI } from '../core/bnba.js';
 import { kolom3d, kolomBulan, donat, batang, tabelGrafik, rupiahSingkat, PALET, persen } from '../core/grafik.js';
 import { gambarPeta } from '../core/peta.js';
@@ -17,7 +17,6 @@ import { kepalaPita, kartuGrafik } from './_t34.js';
 import * as P from '../core/peran.js';
 
 /** Tahap pembangunan terakhir yang sudah selesai dan siap diuji. */
-const TAHAP_SIAP = 6;
 
 function salam() {
   const j = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jakarta', hour: '2-digit', hour12: false }).format(new Date()));
@@ -104,18 +103,7 @@ export async function render(el, { sesi: s }) {
           : html`<span class="redup">${P.isSuperAdmin(s) ? 'Super Admin melihat seluruh Pokja' : P.isDirektur(s) ? 'Direktur melihat seluruh Pokja' : 'Belum ada keanggotaan Pokja'}</span>`}</div>
         ${s.efektif.simulasi ? html`<div class="info-card emas" style="margin-top:16px">${raw(ikon('shield-alert', 20))}<span>Anda sedang menyimulasikan peran ini sebagai Super Admin.</span></div>` : ''}
       </section>
-    </div>
-
-    <section class="band rv" style="margin-top:24px">
-      <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
-      <span class="pill">Peta Jalan Pembangunan</span>
-      <h2 style="font-size:1.5rem;font-weight:800;margin-top:12px"><span class="hl hl-sapu">Progres Pembangunan</span> SITASI TSKPO</h2>
-      <p style="max-width:72ch;margin-top:8px">Keenam tahap siap diuji: termasuk Supermonev (penugasan petugas, formulir, verifikasi, dashboard, ekspor PPTX) dan penyempurnaan (pemeriksaan keamanan, cadangan & pemulihan, pusat bantuan).
-        <a href="#/bantuan" style="color:#F2C94C;font-weight:700">Buka Pusat Bantuan &amp; Pelatihan →</a></p>
-      <div class="tahapan">${Object.entries(TAHAP).map(([n, nama]) => html`<div class="tahap-item kaca-gelap ${Number(n) <= TAHAP_SIAP ? '' : 'nanti'}">
-        <span class="no">${Number(n) <= TAHAP_SIAP ? raw(ikon('check', 20)) : n}</span><b>Tahap ${n}</b><small>${nama}</small>
-        <span class="status">${Number(n) <= TAHAP_SIAP ? 'Siap diuji' : Number(n) === TAHAP_SIAP + 1 ? 'Berikutnya' : 'Direncanakan'}</span></div>`)}</div>
-    </section>`);
+    </div>`);
   pasangEfek(el);
   const $ = (q) => el.querySelector(q);
   let data = null, pertama = true;
