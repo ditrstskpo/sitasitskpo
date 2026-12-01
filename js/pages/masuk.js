@@ -128,7 +128,10 @@ function pasangMasukEmail(el) {
     simpanTunda(email);
     keTahap2(email, Date.now());
   }
-  async function jalan() {
+  let tunda = 0;
+  /** otomatis=true: dipicu pengetikan (bukan tombol). Gagal pada mode ini senyap — tanpa pesan galat — karena bisa jadi kode belum selesai diketik. */
+  async function jalan(otomatis = false) {
+    clearTimeout(tunda);
     if (sibuk) return;
     const email = em.value.trim().toLowerCase();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast('Tulis alamat email dengan benar.', 'peringatan');
@@ -153,6 +156,10 @@ function pasangMasukEmail(el) {
         simpanTunda(email, waktu); keTahap2(email, waktu); sibuk = false;
         return toast(`Kode untuk email ini sudah dikirim kurang dari 1 menit lalu. Ketik kode tersebut di kolom kode.`, 'info', 'Kode sudah dikirim');
       }
+      if (tahap === 2 && otomatis) {
+        info.innerHTML = String(html`Kode belum cocok. Periksa angkanya, lalu tekan <b>Masuk</b> bila sudah selesai mengetik.`);
+        sibuk = false; return;
+      }
       if (tahap === 2) { kode.select(); }
       else info.innerHTML = String(html`<b style="color:var(--merah,#B42318)">Kode belum terkirim.</b> ${pesanGalat(err)}${err?.asli && err.asli !== pesanGalat(err) ? html`<br><span style="font-size:.75rem">Detail teknis (untuk dilaporkan): ${err.asli}${err.code ? ` · ${err.code}` : ''}</span>` : ''}
         <br><b>Sudah menerima kode sebelumnya?</b> Tekan <b>Sudah menerima kode? Ketik kode di sini</b> di atas.`);
@@ -160,11 +167,13 @@ function pasangMasukEmail(el) {
     }
     sibuk = false;
   }
-  f.addEventListener('submit', (e) => { e.preventDefault(); jalan(); });
+  f.addEventListener('submit', (e) => { e.preventDefault(); jalan(false); });
   // kode ditempel/diketik: buang spasi & huruf; begitu jumlah angkanya pas, langsung masuk
   kode.addEventListener('input', () => {
     const v = kode.value.replace(/\D/g, ''); if (v !== kode.value) kode.value = v;
-    if (tahap === 2 && v.length === PANJANG_KODE) jalan();
+    clearTimeout(tunda);
+    // diperiksa otomatis hanya bila pengetikan sudah berhenti sejenak (bukan di tengah mengetik)
+    if (tahap === 2 && v.length === PANJANG_KODE) tunda = setTimeout(() => jalan(true), 900);
   });
   ulang.addEventListener('click', async () => {
     const email = em.value.trim().toLowerCase(); const pulih = tombolMuat(ulang, 'Mengirim…');

@@ -121,7 +121,7 @@ export async function render(el, { sesi: s }) {
         <a class="btn btn-ghost btn-sm" href="#/verifikasi-belanja">Buka ${raw(ikon('arrow-right', 16))}</a></div>`, { tunda: 60 }));
     segarkanEfek(el);
   }
-  // ---- v2.13.0: PM per Klaster PPKS (klik batang → rincian) ----
+  // ---- v2.13.1: PM per Klaster PPKS (klik batang → rincian) ----
   const ST = [['lanjut', 'Sudah dimonev & berlanjut', '#17824A'], ['berhenti', 'Pernah dimonev, tidak dilanjutkan', '#C99A0E'], ['belum', 'Belum pernah dimonev', '#D9644A']];
   let klasterPilih = '', dataKlaster = [];
   const ffAktif = () => Object.fromEntries(Object.entries(f).filter(([k, v]) => v && ['pokja', 'provinsi', 'klaster'].includes(k)));

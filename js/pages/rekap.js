@@ -109,7 +109,7 @@ export async function render(el, { path, sesi: s }) {
     if (e.target.closest('[data-cetak]')) return window.print();
     if (e.target.closest('[data-ulang]')) return muat();
     if (e.target.closest('[data-ekspor]')) {
-      // v2.13.0: format sama dengan 2026-DATA ATENSI RSTSKPO.xlsx (NAMA = Kapokja pengusul SK; rumus Excel asli)
+      // v2.13.1: format sama dengan 2026-DATA ATENSI RSTSKPO.xlsx (NAMA = Kapokja pengusul SK; rumus Excel asli)
       const blob = buatExcelRekap(rows);
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = namaUnduhan('Rekap-Data-Pencairan') + '.xlsx';
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);

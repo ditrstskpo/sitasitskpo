@@ -54,7 +54,7 @@ function topoKeGeo(t) {
 const idFitur = (f) => String(f.id ?? f.properties?.id ?? f.properties?.ID ?? '');
 const namaFitur = (f) => f.properties?.name || f.properties?.Propinsi || f.properties?.PROVINSI || f.properties?.provinsi || idFitur(f);
 
-// v2.13.0: 5 kategori warna yang jelas (bukan skala bertingkat yang membuat beberapa provinsi bernilai sama
+// v2.13.1: 5 kategori warna yang jelas (bukan skala bertingkat yang membuat beberapa provinsi bernilai sama
 // masuk kelompok berbeda): 0 → hijau tua; ada isi tapi di luar tiga terbanyak → biru muda;
 // terbanyak ke-3 → kuning; terbanyak ke-2 → oranye; terbanyak ke-1 → merah.
 // "Terbanyak ke-1/2/3" = tiga NILAI tertinggi yang berbeda; provinsi dengan nilai sama masuk kategori yang sama.

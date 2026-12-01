@@ -200,7 +200,7 @@ function siapkan() {
     const b = bnba(j.bnba_id);
     if (!urutPm.has(j.bnba_id)) urutPm.set(j.bnba_id, urutPm.size);
     const pm = urutPm.get(j.bnba_id), w = j.putaran;
-    // v2.13.0: agar rincian klaster menampilkan ketiga status — sebagian PM belum pernah dimonev, sebagian berhenti setelah minggu ke-2
+    // v2.13.1: agar rincian klaster menampilkan ketiga status — sebagian PM belum pernah dimonev, sebagian berhenti setelah minggu ke-2
     if (st === 'terverifikasi' && (pm % 7 === 3 || (pm % 7 === 5 && w > 2))) return;
     const umur = Math.max(0, Math.round((Date.parse(hi) - Date.parse(j.jatuh_tempo)) / 864e5));
     if (!pid) return;
@@ -554,7 +554,7 @@ export async function smvDashboard(f = {}) {
     boleh_verifikasi: verifikator(), boleh_tugaskan: bolehTugaskan(), cfg: cfg(),
   };
 }
-// v2.13.0: PM per klaster + status monitoring (meniru app.smv_pm_status di SQL).
+// v2.13.1: PM per klaster + status monitoring (meniru app.smv_pm_status di SQL).
 //   lanjut = sudah pernah dimonev & masih berlanjut; berhenti = pernah dimonev tetapi >1 jadwal terakhir yang jatuh tempo tidak terisi; belum = belum pernah dimonev.
 const LABEL_JENIS = { KWU: 'Kewirausahaan (KWU)', PHL: 'Sembako / Kebersihan / Nutrisi', PEMULANGAN: 'Pemulangan / Transportasi' };
 const LABEL_UMUR = ['', '< 18 tahun', '18–25 tahun', '26–35 tahun', '36–45 tahun', '46–55 tahun', '56–65 tahun', '> 65 tahun', 'Belum diisi'];

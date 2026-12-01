@@ -101,7 +101,7 @@ export async function pokjaDenganAnggota() {
 }
 
 // ---------------------------------------------------------------- pengguna
-const KOLOM_PENGGUNA = 'id,email,nama,nip,no_hp,jenis_akses,juga_supermonev,peran_sistem,super_admin_slot,aktif,auth_id,login_terakhir,catatan,dibuat_pada,' +
+const KOLOM_PENGGUNA = 'id,email,email_kemensos,nama,nip,no_hp,jenis_akses,juga_supermonev,peran_sistem,super_admin_slot,aktif,auth_id,login_terakhir,catatan,dibuat_pada,' +
   'pengguna_pokja(jabatan,pokja(id,kode,nama_pendek,warna,warna_tint,warna_teks,urutan))';
 
 export async function daftarPengguna({ q = '', pokja = '', peran = '', status = 'aktif', hal = 1, per = 50 } = {}) {
@@ -116,7 +116,7 @@ export async function daftarPengguna({ q = '', pokja = '', peran = '', status = 
   if (status === 'aktif') qr = qr.eq('aktif', true);
   if (status === 'nonaktif') qr = qr.eq('aktif', false);
   const s = bersihCari(q);
-  if (s) qr = qr.or(`nama.ilike.*${s}*,email.ilike.*${s}*,nip.ilike.*${s}*`);
+  if (s) qr = qr.or(`nama.ilike.*${s}*,email.ilike.*${s}*,email_kemensos.ilike.*${s}*,nip.ilike.*${s}*`);
   const dari = (hal - 1) * per;
   const { data, count } = cek(await qr.order('aktif', { ascending: false }).order('nama').range(dari, dari + per - 1));
   return { baris: data, total: count ?? data.length };

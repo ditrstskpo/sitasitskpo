@@ -16,7 +16,7 @@ export async function render(el, { query, segarkanSesi }) {
 
   el.innerHTML = String(html`
     ${judulHalaman({ pill: 'Hak Akses & Allowlist', sorot: 'Pengguna', sisa: '& Hak Akses',
-      sub: 'Hanya email yang terdaftar di sini yang dapat masuk dengan Google. Maksimal 2 Super Admin aktif; penambahan dan penggantian dilakukan di halaman ini tanpa mengubah kode.',
+      sub: 'Hanya email yang terdaftar di sini yang dapat masuk (dengan Google, atau dengan Akun Kemensos lewat kode WhatsApp). Maksimal 2 Super Admin aktif; penambahan dan penggantian dilakukan di halaman ini tanpa mengubah kode.',
       aksi: String(html`<button type="button" class="btn btn-primary" data-tambah>${raw(ikon('user-plus', 20))} Tambah Pengguna</button>`) })}
     <div data-kpi>${skelKartu(4)}</div>
     <section class="card filter-card">
@@ -101,7 +101,7 @@ export async function render(el, { query, segarkanSesi }) {
       <tbody>${baris.map((u, i) => html`<tr>
         <td class="no">${(hal - 1) * PER + i + 1}</td>
         <td style="min-width:280px"><div class="sel-id"><span class="avatar" style="--c:${warnaDari(u.nama)}">${inisial(u.nama)}</span>
-          <span><b>${u.nama}${u.id === sayaId ? html` <span class="badge b-ok" style="height:22px;font-size:.6875rem">Anda</span>` : ''}</b><small style="overflow-wrap:anywhere">${u.email}</small>${u.nip ? html`<small>NIP ${u.nip}</small>` : ''}</span></div></td>
+          <span><b>${u.nama}${u.id === sayaId ? html` <span class="badge b-ok" style="height:22px;font-size:.6875rem">Anda</span>` : ''}</b><small style="overflow-wrap:anywhere">${u.email}</small>${u.email_kemensos ? html`<small style="overflow-wrap:anywhere" title="Email Akun Kemensos">Kemensos: ${u.email_kemensos}</small>` : ''}${u.nip ? html`<small>NIP ${u.nip}</small>` : ''}</span></div></td>
         <td style="min-width:240px">${peranSel(u)}</td>
         <td>${badgeAktif(u.aktif)}</td>
         <td style="white-space:nowrap"><span title="${tanggalJam(u.login_terakhir)}">${u.login_terakhir ? relatif(u.login_terakhir) : html`<span class="redup">Belum pernah login</span>`}</span></td>
@@ -124,11 +124,13 @@ export async function render(el, { query, segarkanSesi }) {
       judul: baru ? 'Tambah Pengguna' : 'Ubah Pengguna', ukuran: 'besar',
       isi: String(html`<form data-form novalidate>
         <div data-galat-form></div>
-        <div class="form-section"><div class="form-section-head"><span class="no">1</span><h3>Identitas & Akun Google</h3></div>
+        <div class="form-section"><div class="form-section-head"><span class="no">1</span><h3>Identitas & Akun Masuk</h3></div>
           <div class="form-grid">
             <div class="field"><label class="label" for="u-nama">Nama lengkap<span class="wajib">*</span></label><input id="u-nama" name="nama" class="input" value="${u?.nama || ''}" autocomplete="off" autofocus><div class="err" hidden></div></div>
             <div class="field"><label class="label" for="u-email">Email Google<span class="wajib">*</span></label><input id="u-email" name="email" type="email" class="input" value="${u?.email || ''}" autocomplete="off" inputmode="email"><div class="err" hidden></div>
               <span class="help" data-email-help>${baru ? 'Email ini yang dipakai untuk "Masuk dengan Google".' : ''}</span></div>
+            <div class="field"><label class="label" for="u-emailk">Email Akun Kemensos <span class="redup" style="font-weight:500">(opsional)</span></label><input id="u-emailk" name="email_kemensos" type="email" class="input" value="${u?.email_kemensos || ''}" autocomplete="off" inputmode="email" placeholder="nama@kemensos.go.id"><div class="err" hidden></div>
+              <span class="help">Dipakai untuk "Masuk dengan Akun Kemensos" (kode dikirim lewat WhatsApp). Isi bila email dinas berbeda dengan email Google di atas.</span></div>
             <div class="field"><label class="label" for="u-nip">NIP / Nomor Induk <span class="redup" style="font-weight:500">(opsional)</span></label><input id="u-nip" name="nip" class="input" value="${u?.nip || ''}" inputmode="numeric"></div>
             <div class="field"><label class="label" for="u-hp">Nomor HP / WhatsApp</label><input id="u-hp" name="no_hp" class="input" value="${u?.no_hp || ''}" inputmode="tel" placeholder="08…">
               <div class="help">Dipakai untuk kode masuk "Akun Kemensos" (dikirim lewat WhatsApp) dan notifikasi WhatsApp.</div></div>
@@ -207,7 +209,7 @@ export async function render(el, { query, segarkanSesi }) {
       const jf = jenisForm();
       if (!jf) { m.el.querySelector('[data-galat-form]').innerHTML = String(kotakGalat('Pilih minimal satu jenis akses.')); return; }
       const data = {
-        id: u?.id || null, nama: form.nama.value.trim(), email: form.email.value.trim().toLowerCase(),
+        id: u?.id || null, nama: form.nama.value.trim(), email: form.email.value.trim().toLowerCase(), email_kemensos: form.email_kemensos.value.trim().toLowerCase(),
         nip: form.nip.value.trim(), no_hp: form.no_hp.value.trim(), jenis_akses: jf.jenis_akses, juga_supermonev: jf.juga_supermonev,
         peran_sistem: jf.jenis_akses !== 'pegawai' ? null : (form.peran_sistem.value || null),
         aktif: form.aktif.checked, catatan: form.catatan.value.trim(),
@@ -218,6 +220,7 @@ export async function render(el, { query, segarkanSesi }) {
       if (!data.nama) { salahkan('nama', 'Nama wajib diisi.'); ok = false; }
       if (!data.email) { salahkan('email', 'Email wajib diisi.'); ok = false; }
       else if (!emailValid(data.email)) { salahkan('email', 'Format email tidak valid.'); ok = false; }
+      if (data.email_kemensos && !emailValid(data.email_kemensos)) { salahkan('email_kemensos', 'Format email tidak valid.'); ok = false; }
       if (!ok) return form.querySelector('.field.salah input')?.focus();
 
       const pulih = tombolMuat(e.currentTarget);
@@ -231,7 +234,8 @@ export async function render(el, { query, segarkanSesi }) {
       } catch (err) {
         pulih();
         const pesan = pesanGalat(err);
-        if (/email/i.test(pesan)) salahkan('email', pesan);
+        if (/Akun Kemensos|dipakai pengguna lain/i.test(pesan) && form.email_kemensos.value.trim()) salahkan('email_kemensos', pesan);
+        else if (/email/i.test(pesan)) salahkan('email', pesan);
         m.el.querySelector('[data-galat-form]').innerHTML = String(html`<div class="galat" style="margin-bottom:16px">${raw(ikon('alert', 20))}<span>${pesan}</span></div>`);
         m.body.scrollTop = 0;
       }

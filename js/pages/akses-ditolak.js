@@ -21,19 +21,19 @@ export async function render(el) {
         <div class="kunci-lingkar">${raw(ikon('lock', 44))}</div>
         <span class="pill tanpa-titik">${raw(ikon('lock', 14))} Keamanan Sistem Internal</span>
         <h1><span class="hl hl-sapu">Akses Ditolak</span></h1>
-        <p>${nonaktif ? 'Akun Anda sudah dinonaktifkan oleh Super Admin Direktorat RSTSKPO.' : 'Email Google Anda belum terdaftar dalam daftar izin akses resmi (allowlist) Direktorat RSTSKPO.'}</p>
+        <p>${nonaktif ? 'Akun Anda sudah dinonaktifkan oleh Super Admin Direktorat RSTSKPO.' : 'Email yang Anda pakai belum terdaftar dalam daftar izin akses resmi (allowlist) Direktorat RSTSKPO.'}</p>
         <div class="kotak-email" style="margin-top:10px">
-          <div class="baris"><span>Akun Google yang digunakan</span><code>${info.email || '—'}</code>
+          <div class="baris"><span>Email yang digunakan</span><code>${info.email || '—'}</code>
             <span class="badge ${nonaktif ? 'b-lock' : 'b-no'}">${nonaktif ? 'Nonaktif' : 'Belum Terdaftar'}</span></div>
           <p style="font-size:.9375rem;color:var(--teks)">${nonaktif
             ? 'Login Google Anda berhasil, tetapi akun ini sedang tidak aktif sehingga seluruh data tertutup.'
-            : 'Alamat email Anda berhasil diautentikasi oleh Google, namun tidak ditemukan di daftar izin akses SITASI TSKPO.'}</p>
+            : 'Alamat email Anda berhasil diautentikasi, namun tidak ditemukan di daftar izin akses SITASI TSKPO.'}</p>
         </div>
         <div style="width:100%;text-align:left;margin-top:14px">
           <p style="display:flex;gap:8px;align-items:center;font-size:.875rem;font-weight:700;letter-spacing:.06em;color:var(--judul);margin-bottom:14px">
             <span style="width:8px;height:8px;border-radius:50%;background:var(--hijau)"></span>LANGKAH PENYELESAIAN / BANTUAN</p>
           <ol class="langkah" style="list-style:none;margin:0;padding:0">
-            <li><span class="n">1</span><span>Pastikan Anda masuk menggunakan <b>akun Google dinas</b> atau email resmi yang telah ditugaskan.</span></li>
+            <li><span class="n">1</span><span>Pastikan Anda masuk menggunakan email yang didaftarkan Super Admin: <b>akun Google</b> (tombol Google) atau <b>Akun Kemensos</b> (kode lewat WhatsApp). Keduanya didaftarkan terpisah di menu Pengguna & Hak Akses.</span></li>
             <li><span class="n">2</span><span>Jika Anda anggota Pokja atau Petugas Supermonev baru, hubungi <b>Super Admin</b> untuk mendaftarkan email ke daftar izin.</span></li>
             <li><span class="n">3</span><span>Sertakan Surat Tugas atau Surat Keputusan penugasan dari Ketua Pokja atau TU Direktorat RSTSKPO saat mengajukan pembukaan akses.</span></li>
           </ol>

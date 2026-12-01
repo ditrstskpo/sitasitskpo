@@ -157,7 +157,8 @@ export async function kirimKodeEmail() {
 export async function masukDenganKode(email, kode) {
   await tunggu(300);
   if (String(kode).trim() !== '123456') throw galat('Kode salah atau sudah kedaluwarsa. Di mode pratinjau kodenya 123456.');
-  return masukGoogle(email);
+  const e = String(email).trim().toLowerCase();
+  return masukGoogle((db.pengguna.find((u) => u.email_kemensos === e) || {}).email || e);
 }
 export async function keluar({ catatLog = true } = {}) {
   if (catatLog && sayaAktif()) { log('LOGOUT', null, null, 'Keluar dari SITASI TSKPO'); simpan(); }
@@ -244,7 +245,7 @@ export async function daftarPengguna({ q = '', pokja = '', peran: pf = '', statu
   await tunggu(180); butuhSesi();
   let r = isSA() ? db.pengguna.slice() : db.pengguna.filter((u) => u.id === sayaAktif().id);
   const s = q.trim().toLowerCase();
-  if (s) r = r.filter((u) => [u.nama, u.email, u.nip].some((x) => String(x || '').toLowerCase().includes(s)));
+  if (s) r = r.filter((u) => [u.nama, u.email, u.email_kemensos, u.nip].some((x) => String(x || '').toLowerCase().includes(s)));
   if (status === 'aktif') r = r.filter((u) => u.aktif);
   if (status === 'nonaktif') r = r.filter((u) => !u.aktif);
   const anggota = (u, f) => db.pengguna_pokja.some((x) => x.pengguna_id === u.id && f(x));
@@ -284,7 +285,11 @@ export async function simpanPengguna(d) {
   const lama = d.id ? db.pengguna.find((u) => u.id === d.id) : null;
   if (d.id && !lama) throw galat('Pengguna tidak ditemukan.');
   if (lama && lama.id === sayaAktif().id && !aktif) throw galat('Anda tidak dapat menonaktifkan akun Anda sendiri.');
+  let emailKmn = String(d.email_kemensos || '').trim().toLowerCase(); if (emailKmn === email) emailKmn = '';
+  if (emailKmn && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(emailKmn)) throw galat('Format Email Akun Kemensos tidak benar.');
   if (db.pengguna.some((u) => u.email === email && u.id !== d.id)) throw galat(`Email ${email} sudah terdaftar.`);
+  if (emailKmn && db.pengguna.some((u) => u.id !== d.id && (u.email === emailKmn || u.email_kemensos === emailKmn))) throw galat(`Email ${emailKmn} sudah dipakai pengguna lain.`);
+  if (db.pengguna.some((u) => u.id !== d.id && u.email_kemensos === email)) throw galat(`Email ${email} sudah dipakai pengguna lain sebagai Email Akun Kemensos.`);
   const saLain = db.pengguna.filter((u) => u.peran_sistem === 'super_admin' && u.aktif && u.id !== d.id);
   if (peranSistem === 'super_admin' && aktif && saLain.length >= 2) throw galat('Maksimal 2 Super Admin aktif. Nonaktifkan atau turunkan salah satu Super Admin lebih dulu.');
   if (lama?.peran_sistem === 'super_admin' && lama.aktif && !(peranSistem === 'super_admin' && aktif) && saLain.length === 0)
@@ -292,7 +297,7 @@ export async function simpanPengguna(d) {
 
   const u = lama || { id: 'pg-' + uid().slice(0, 8), auth_id: null, login_terakhir: null, simulasi: null, dibuat_pada: sekarang() };
   const sebelum = lama ? salin(lama) : null;
-  Object.assign(u, { email, nama, nip: d.nip?.trim() || null, no_hp: d.no_hp?.trim() || null, jenis_akses: jenis, juga_supermonev: jugaSmv, peran_sistem: peranSistem, aktif, catatan: d.catatan?.trim() || null });
+  Object.assign(u, { email, email_kemensos: emailKmn || null, nama, nip: d.nip?.trim() || null, no_hp: d.no_hp?.trim() || null, jenis_akses: jenis, juga_supermonev: jugaSmv, peran_sistem: peranSistem, aktif, catatan: d.catatan?.trim() || null });
   if (lama && sebelum.email !== email) { u.auth_id = null; u.simulasi = null; }
   if (u.peran_sistem !== 'super_admin' || !u.aktif) { u.simulasi = null; u.super_admin_slot = null; }
   else if (!u.super_admin_slot || saLain.some((x) => x.super_admin_slot === u.super_admin_slot)) u.super_admin_slot = saLain.some((x) => x.super_admin_slot === 1) ? 2 : 1;

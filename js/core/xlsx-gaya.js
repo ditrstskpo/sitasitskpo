@@ -1,4 +1,4 @@
-// Penulis .xlsx BERGAYA tanpa pustaka luar (v2.13.0): font, warna isi, garis, format angka, gabung sel, lebar kolom,
+// Penulis .xlsx BERGAYA tanpa pustaka luar (v2.13.1): font, warna isi, garis, format angka, gabung sel, lebar kolom,
 // tinggi baris, bekukan baris, serta RUMUS lengkap dengan nilai hitungannya (terbaca benar bahkan sebelum Excel menghitung ulang).
 // Dipakai untuk ekspor "Rekap Data Pencairan" agar tampilannya sama dengan berkas 2026-DATA ATENSI RSTSKPO.xlsx.
 import { zipSimpan, esc, kolHuruf } from './xlsx.js';
