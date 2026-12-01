@@ -11,7 +11,7 @@ const PROV = { 'Aceh': '11', 'Sumatera Utara': '12', 'Sumatera Barat': '13', 'Ri
   'Maluku': '81', 'Maluku Utara': '82', 'Papua': '91-A', 'Papua Selatan': '91-C', 'Papua Tengah': '91-D', 'Papua Pegunungan': '91-B',
   'Papua Barat': '92-A', 'Papua Barat Daya': '92-B' };
 const KAT_DOK = ['SK ATENSI', 'SK Kegiatan', 'Produk Hukum', 'SOP', 'KAK', 'Bahan Paparan', 'Dokumentasi Kegiatan', 'Lainnya'];
-const LABEL_PM = { sebelum_usaha: 'Sebelum Usaha', saat_penyaluran: 'Saat Penyaluran', supermonev: 'Supermonev' };
+const LABEL_PM = { foto_pm: 'Foto Profil PM', sebelum_usaha: 'Sebelum Usaha', saat_penyaluran: 'Saat Penyaluran', supermonev: 'Supermonev' };
 
 const d = () => I.db;
 const g = (pesan, code) => I.galat(pesan, code);
@@ -91,10 +91,15 @@ function siapkan() {
       nik_pensurvei: '317101' + String(1000000000 + (i % PEN.length)).slice(-10), nama_pensurvei: pn, instansi_pensurvei: 'Dinas Sosial', satker_pensurvei: 'Dinsos ' + kab,
       hp_pensurvei: '0812-77' + String(10000 + (i % PEN.length)), tgl_survei: lalu(60 - i), status_survei: i % 5 === 4 ? 'Tidak Ditemukan' : 'Lanjut Survey', provinsi: prov, kabkota: kab,
       kecamatan: 'Kec. Contoh', kelurahan: 'Kel. Contoh', alamat: 'Kp. Contoh RT 0' + (1 + (i % 9)), dusun: null, rt: '0' + (1 + (i % 9)), rw: '04', latitude: null, longitude: null,
-      ragam_ppks: [JPPKS[i % JPPKS.length]], jenis_ppks: JPPKS[i % JPPKS.length], catatan_verifikasi: null, diverifikasi_nama: i < 40 ? 'Hendra Saputra' : null,
+      ragam_ppks: [JPPKS[i % JPPKS.length]], jenis_ppks: JPPKS[i % JPPKS.length], klaster: JPPKS[i % JPPKS.length], asal_data: i % 3 === 0 ? 'temuan' : 'prelist',
+      catatan_verifikasi: null, diverifikasi_nama: i < 40 ? 'Hendra Saputra' : null,
       diverifikasi_pada: i < 40 ? lalu(20) : null, sumber: 'impor', dibuat_oleh: 'pg-11', dibuat_oleh_nama: 'Nur Aini', dibuat_pada: lalu(50 - i), diajukan_pada: null, diubah_pada: lalu(Math.max(1, 40 - i)) };
   });
-  // ---- Pegawai & SDM pendamping
+  // v2.15.0: jumlah prelist per batch & klaster (Gelandangan, Pengemis, Pemulung terpisah)
+  D.aster_prelist = [['Batch 1', 'Pemulung', 6], ['Batch 1', 'Gelandangan', 5], ['Batch 1', 'Pengemis', 4], ['Batch 1', 'KPO', 4], ['Batch 2', 'PMIB', 5], ['Batch 2', 'Eks WTS', 3],
+    ['Batch 2', 'BWBLP Umum', 4], ['Batch 2', 'Pemulung', 3], ['Batch 3', 'Gelandangan', 3], ['Batch 3', 'KPO', 2]]
+    .map(([batch, klaster, jumlah], i) => ({ id: 'pl-' + (i + 1), batch, provinsi: '', klaster, jumlah, diubah_nama: 'Nur Aini', diubah_pada: lalu(30) }));
+  // ---- Pegawai & PPPK Pendamping Lapangan
   D.pegawai = [];
   D.pengguna.filter((u) => u.aktif && u.jenis_akses === 'pegawai').forEach((u, i) => {
     const pp = D.pengguna_pokja.find((x) => x.pengguna_id === u.id);
@@ -105,13 +110,13 @@ function siapkan() {
   [['Rina Oktaviani', 'Jawa Barat', 'Kab. Bogor'], ['Ahmad Faisal', 'Jawa Barat', 'Kab. Cianjur'], ['Dian Puspita', 'DKI Jakarta', 'Kota Jakarta Timur'], ['Yoga Pratama', 'Jawa Tengah', 'Kota Semarang'],
     ['Maria Lena', 'Nusa Tenggara Timur', 'Kota Kupang'], ['Imam Syafii', 'Jawa Timur', 'Kota Surabaya'], ['Sarah Tanjung', 'Sumatera Utara', 'Kota Medan'], ['Bonifasius Wenda', 'Papua', 'Kota Jayapura'],
     ['Nurul Hidayah', 'Kalimantan Utara', 'Kab. Nunukan']].forEach(([nama, provinsi, kabkota], i) => D.pegawai.push({
-    id: 'pdm-' + (i + 1), jenis: 'pendamping', nama, nip: null, jabatan: 'Pendamping Rehabilitasi Sosial', golongan: null, pokja_id: null, pengguna_id: null, provinsi, kabkota,
+    id: 'pdm-' + (i + 1), jenis: 'pendamping', nama, nip: null, jabatan: 'PPPK Pendamping Rehabilitasi Sosial', golongan: 'IX', pokja_id: null, pengguna_id: null, provinsi, kabkota,
     no_hp: '0813-55' + (20000 + i), email: null, status: 'Aktif', mulai_tugas: '2024-02-01', urutan: 100 + i, catatan: null, dibuat_pada: lalu(80), diubah_pada: lalu(80) }));
   const bulanIni = hariIniWib().slice(0, 7);
   D.ojt = [
     { id: 'ojt-1', judul: 'OJT Pendampingan Korban TPPO', penyelenggara: 'Pokja Kepegawaian', lokasi: 'Jakarta', tanggal_mulai: bulanIni + '-10', tanggal_selesai: bulanIni + '-12',
       peserta: ['pdm-1', 'pdm-2', 'pdm-3'], peserta_luar: 4, status: 'Berlangsung', catatan: null, dibuat_nama: 'Kapokja Kepegawaian', dibuat_pada: lalu(20), diubah_pada: lalu(5) },
-    { id: 'ojt-2', judul: 'OJT Asesmen Klaster Gepeng', penyelenggara: 'Pokja Kepegawaian', lokasi: 'Bandung', tanggal_mulai: '2026-08-04', tanggal_selesai: '2026-08-06',
+    { id: 'ojt-2', judul: 'OJT Asesmen Gelandangan, Pengemis, dan Pemulung', penyelenggara: 'Pokja Kepegawaian', lokasi: 'Bandung', tanggal_mulai: '2026-08-04', tanggal_selesai: '2026-08-06',
       peserta: ['pdm-4', 'pdm-5'], peserta_luar: 0, status: 'Selesai', catatan: null, dibuat_nama: 'Kapokja Kepegawaian', dibuat_pada: lalu(120), diubah_pada: lalu(100) },
   ];
   // ---- Jadwal bulan ini
@@ -230,14 +235,18 @@ function siapkan() {
   D.bnba.filter((b) => b.status_verifikasi === 'terverifikasi').forEach((b, i) => {
     if (i % 3 !== 2) D.berkas.push({ id: I.uid(), usulan_id: null, tahap: null, jenis: 'sebelum_usaha', nama: 'sebelum_' + (i + 1) + '.jpg', ukuran: 320000, mime: 'image/jpeg', lokasi: 'drive_sa1',
       tautan: null, diunggah_oleh: 'pg-8', diunggah_nama: 'Bambang Wijaya', dibuat_pada: lalu(10), dihapus: false, konteks: 'dok_pm', ref_id: b.id, pokja_id: b.pokja_id });
+    // v2.15.0: Foto Profil PM (sampul profil) untuk sebagian PM — PM lain sengaja tanpa foto agar terlihat sampul tanpa kotak foto
+    if (i % 2 === 0) D.berkas.push({ id: I.uid(), usulan_id: null, tahap: null, jenis: 'foto_pm', nama: 'foto_profil_' + (i + 1) + '.jpg', ukuran: 210000, mime: 'image/jpeg', lokasi: 'drive_sa1',
+      tautan: null, diunggah_oleh: 'pg-8', diunggah_nama: 'Bambang Wijaya', dibuat_pada: lalu(12), dihapus: false, konteks: 'dok_pm', ref_id: b.id, pokja_id: b.pokja_id });
   });
   I.simpan();
 }
 
 /** Gambar contoh (SVG) untuk foto data contoh yang tidak punya isi berkas. */
+const LABEL_CONTOH = { foto_pm: 'Foto PM', foto: 'Foto usaha', foto_kegiatan: 'Foto kegiatan monitoring', sebelum_usaha: 'Sebelum usaha', saat_penyaluran: 'Saat penyaluran' };
 export function fotoContoh(r) {
-  const w = (r.nama || '').length % 2 ? '#2A9661' : '#3E66B3';
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="420"><defs><linearGradient id="a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${w}"/><stop offset="1" stop-color="#0B3B2A"/></linearGradient></defs><rect width="640" height="420" fill="url(#a)"/><circle cx="500" cy="110" r="46" fill="#E7B416" opacity=".85"/><path d="M0 330 L170 210 L300 300 L420 220 L640 350 L640 420 L0 420Z" fill="#fff" opacity=".18"/><text x="40" y="380" font-family="sans-serif" font-size="26" fill="#fff">Foto contoh — mode pratinjau</text></svg>`;
+  const w = r.jenis === 'foto_pm' ? '#7B5EC2' : r.jenis === 'foto_kegiatan' ? '#C77F1A' : (r.nama || '').length % 2 ? '#2A9661' : '#3E66B3';
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="420"><defs><linearGradient id="a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${w}"/><stop offset="1" stop-color="#0B3B2A"/></linearGradient></defs><rect width="640" height="420" fill="url(#a)"/><circle cx="500" cy="110" r="46" fill="#E7B416" opacity=".85"/><path d="M0 330 L170 210 L300 300 L420 220 L640 350 L640 420 L0 420Z" fill="#fff" opacity=".18"/><text x="40" y="380" font-family="sans-serif" font-size="26" fill="#fff">${LABEL_CONTOH[r.jenis] || 'Foto'} (contoh) — mode pratinjau</text>${r.jenis === 'foto_pm' ? '<circle cx="320" cy="170" r="70" fill="#fff" opacity=".85"/><path d="M200 330 Q320 210 440 330Z" fill="#fff" opacity=".85"/>' : ''}</svg>`;
   return btoa(unescape(encodeURIComponent(svg)));
 }
 
@@ -267,7 +276,7 @@ function cekKonteks(konteks, ref, jenis) {
     const b = D.bnba.find((x) => x.id === ref); if (!b || !I.bnbaTerlihat(b)) throw g('Data PM tidak ditemukan.');
     if (!LABEL_PM[jenis]) throw g('Kategori dokumentasi tidak dikenal.');
     if (!bolehDokPm(b.pokja_id, jenis)) throw g(`Anda tidak berwenang mengisi foto kategori ${LABEL_PM[jenis]}.`, '42501');
-    return { pokja: b.pokja_id, foto: true, maks: 2 };
+    return { pokja: b.pokja_id, foto: true, maks: jenis === 'foto_pm' ? 1 : 2 };
   }
   if (konteks === 'renja') {
     const r = D.renja.find((x) => x.id === ref); if (!r) throw g('Rencana kerja tidak ditemukan.');
@@ -278,7 +287,7 @@ function cekKonteks(konteks, ref, jenis) {
   if (konteks === 'ojt') { if (!(I.isSA() || I.diPokja('KEPEGAWAIAN') || I.diPokja('TU'))) throw g('Hanya Pokja Kepegawaian dan TU.', '42501'); return { pokja: pokjaIdKode('KEPEGAWAIAN'), foto: false, maks: null }; }
   throw g('Konteks berkas tidak dikenal.');
 }
-const bolehDokPm = (pid, k) => I.isSA() || (k === 'sebelum_usaha' ? I.idsPokja().includes(pid) : k === 'saat_penyaluran' ? I.idsPokja().includes(pid) || I.diPokja('TU') : k === 'supermonev' ? I.diPokja('SUPERMONEV') : false);
+const bolehDokPm = (pid, k) => I.isSA() || (k === 'foto_pm' ? I.idsPokja().includes(pid) || I.diPokja('TU') || I.diPokja('SUPERMONEV') : k === 'sebelum_usaha' ? I.idsPokja().includes(pid) : k === 'saat_penyaluran' ? I.idsPokja().includes(pid) || I.diPokja('TU') : k === 'supermonev' ? I.diPokja('SUPERMONEV') : false);
 
 export function unggahKonteksP(x, lokasi) {
   if (lokasi === 'tunda') throw g('Unggahan berkas sedang ditunda oleh Super Admin. Hubungi Super Admin.');
@@ -519,8 +528,19 @@ function tulisAster(a, x, abaikanId = null) {
     nik_pensurvei: String(x.nik_pensurvei || '').replace(/\D/g, '') || null, nama_pensurvei: teks(x.nama_pensurvei), instansi_pensurvei: teks(x.instansi_pensurvei),
     satker_pensurvei: teks(x.satker_pensurvei), hp_pensurvei: teks(x.hp_pensurvei), tgl_survei: ts, status_survei: teks(x.status_survei), provinsi: prov, kabkota: teks(x.kabkota),
     kecamatan: teks(x.kecamatan), kelurahan: teks(x.kelurahan), alamat: teks(x.alamat), dusun: teks(x.dusun), rt: teks(x.rt), rw: teks(x.rw), latitude: num(x.latitude), longitude: num(x.longitude),
-    ragam_ppks: [...new Set(arr(x.ragam_ppks))], jenis_ppks: teks(x.jenis_ppks), diubah_pada: I.sekarang() });
+    ragam_ppks: [...new Set(arr(x.ragam_ppks))], jenis_ppks: teks(x.jenis_ppks),
+    klaster: klasterTeks(x.klaster) || klasterTeks(x.jenis_ppks), asal_data: asalAster(x.asal_data) || asalAster(x.asal_bawaan) || a.asal_data || 'temuan', diubah_pada: I.sekarang() });
 }
+// v2.15.0 (meniru app.klaster_teks & app.asal_aster)
+export function klasterTeks(p) {
+  const t = String(p || '').trim(); if (!t) return null;
+  const pas = KLASTER.find((k) => k.toLowerCase() === t.toLowerCase() || k.toUpperCase().replace(/ /g, '_') === t.toUpperCase().replace(/ /g, '_')); if (pas) return pas;
+  const l = t.toLowerCase();
+  return /napiter|terorisme/.test(l) ? 'BWBLP Eks Napiter' : /bwblp|warga binaan|pemasyarakatan|eks napi|mantan napi/.test(l) ? 'BWBLP Umum' : /gelandang/.test(l) ? 'Gelandangan'
+    : /pengemis/.test(l) ? 'Pengemis' : /pemulung/.test(l) ? 'Pemulung' : /perdagangan orang|trafficking|\bkpo\b|\btppo\b/.test(l) ? 'KPO' : /migran|\bpmib\b|\bpmi\b/.test(l) ? 'PMIB'
+      : /\bwts\b|tuna susila/.test(l) ? 'Eks WTS' : /tindak kekerasan|\bktk\b/.test(l) ? 'KTK' : null;
+}
+const asalAster = (p) => { const l = String(p || '').trim().toLowerCase(); return !l ? null : /pre ?-?list|daftar|target/.test(l) ? 'prelist' : /temuan|baru|lapangan|ditemukan|non/.test(l) ? 'temuan' : null; };
 export async function daftarAster(f = {}) {
   await jeda(); siapkan(); butuhPeg();
   const q = String(f.q || '').toLowerCase();
@@ -529,6 +549,7 @@ export async function daftarAster(f = {}) {
     && (!q || a.nik_target.startsWith(q) || a.nama_target.toLowerCase().includes(q) || String(a.nama_pensurvei || '').toLowerCase().includes(q))
     && (!f.batch || a.batch === f.batch) && (!f.provinsi || a.provinsi === f.provinsi) && (!f.kabkota || String(a.kabkota || '').toLowerCase().includes(String(f.kabkota).toLowerCase()))
     && (!f.status_survei || a.status_survei === f.status_survei) && (!f.jenis_ppks || a.jenis_ppks === f.jenis_ppks) && (!f.status || a.status_verifikasi === f.status)
+    && (!f.klaster || (a.klaster || 'Belum diisi') === f.klaster) && (!f.asal_data || a.asal_data === f.asal_data)
     && (!f.dari || String(a.tgl_survei || '') >= f.dari) && (!f.sampai || String(a.tgl_survei || '').slice(0, 10) <= f.sampai)).sort(urutTurun('diubah_pada'));
   return { total: rows.length, baris: halaman(rows, f).map(asterJson), batch: [...new Set(d().aster.filter(asterTerlihat).map((a) => a.batch))].sort() };
 }
@@ -539,7 +560,15 @@ export async function ringkasanAster(f = {}) {
   const pdm = (a) => (a.nama_pensurvei || '').toLowerCase() || a.nik_pensurvei;
   const perProv = hitung(q.filter((a) => a.provinsi), (a) => a.provinsi).map((x) => ({ provinsi: x.label, kode_peta: PROV[x.label], n: x.n,
     pendamping: new Set(q.filter((a) => a.provinsi === x.label).map(pdm).filter(Boolean)).size }));
-  return { total: q.length, pendamping: new Set(q.map(pdm).filter(Boolean)).size, provinsi_terjangkau: new Set(q.map((a) => a.provinsi)).size, per_provinsi: perProv,
+  // v2.15.0: data baru temuan lapangan vs prelist, capaian per klaster (semua klaster ditampilkan terpisah)
+  const pl = (d().aster_prelist || []).filter((x) => !f.batch || x.batch === f.batch);
+  const kls = [...KLASTER, ...(q.some((a) => !a.klaster) ? ['Belum diisi'] : [])];
+  const perKl = kls.map((k) => { const a = q.filter((x) => (x.klaster || 'Belum diisi') === k), dp = a.filter((x) => x.asal_data === 'prelist').length, tm = a.length - dp,
+    p = pl.filter((x) => x.klaster === k).reduce((t, x) => t + x.jumlah, 0);
+    return { label: k, prelist: p, dijangkau_prelist: dp, temuan: tm, total: a.length, pendamping: new Set(a.map(pdm).filter(Boolean)).size, persen_prelist: p ? Math.round((dp / p) * 1000) / 10 : null }; });
+  return { total: q.length, temuan: q.filter((a) => a.asal_data !== 'prelist').length, dijangkau_prelist: q.filter((a) => a.asal_data === 'prelist').length,
+    prelist: pl.reduce((t, x) => t + x.jumlah, 0), per_klaster: perKl,
+    pendamping: new Set(q.map(pdm).filter(Boolean)).size, provinsi_terjangkau: new Set(q.map((a) => a.provinsi)).size, per_provinsi: perProv,
     per_kabkota: hitung(q.filter((a) => a.kabkota), (a) => a.kabkota + '|' + a.provinsi).slice(0, 15).map((x) => ({ kabkota: x.label.split('|')[0], provinsi: x.label.split('|')[1], n: x.n })),
     per_jenis: hitung(q, (a) => a.jenis_ppks || 'Belum diisi'), per_status: hitung(q, (a) => a.status_survei || 'Belum diisi'),
     per_batch: hitung(q, (a) => a.batch).sort((a, b) => a.label.localeCompare(b.label)), menunggu: d().aster.filter((a) => a.status_verifikasi === 'menunggu' && asterTerlihat(a)).length };
@@ -585,13 +614,47 @@ export async function imporAster(rows, uji = true, opsi = {}) {
     const nik = String(r.nik_target || '').replace(/\D/g, '');
     if ([...d().aster, ...baru].some((a) => a.nik_target === nik && a.batch === teks(r.batch))) { hasil.dilewati++; hasil.ganda.push({ baris: r._baris || i + 1, nik, batch: r.batch }); return; }
     try {
-      const a = tulisAster({ id: I.uid(), pokja_id: pokjaIdKode('DATA'), status_verifikasi: status, sumber: 'impor', dibuat_oleh: sayaId(), dibuat_oleh_nama: I.namaSaya(), dibuat_pada: I.sekarang() }, r);
+      const a = tulisAster({ id: I.uid(), pokja_id: pokjaIdKode('DATA'), status_verifikasi: status, sumber: 'impor', dibuat_oleh: sayaId(), dibuat_oleh_nama: I.namaSaya(), dibuat_pada: I.sekarang() },
+        { ...r, asal_bawaan: opsi.asal_data || 'temuan' });
       if (status === 'terverifikasi') { a.diverifikasi_nama = I.namaSaya() + ' (impor)'; a.diverifikasi_pada = I.sekarang(); }
       baru.push(a); hasil.ditambah++;
     } catch (e) { hasil.gagal.push({ baris: r._baris || i + 1, nik, pesan: e.message }); }
   });
   if (!uji) { d().aster.push(...baru); I.log('IMPOR', 'aster', null, `Impor Aster: ${hasil.ditambah} ditambah`); I.simpan(); }
   return hasil;
+}
+
+// v2.15.0: prelist Aster (jumlah target per batch, provinsi opsional, klaster)
+export async function daftarPrelistAster(f = {}) {
+  await jeda(); siapkan(); butuhPeg();
+  const m = new Map();
+  (d().aster_prelist || []).filter((x) => !f.batch || x.batch === f.batch).forEach((x) => {
+    const k = x.batch + '|' + (x.provinsi || ''), o = m.get(k) || { batch: x.batch, provinsi: x.provinsi || null, rincian: {}, total: 0, diubah_nama: x.diubah_nama, diubah_pada: x.diubah_pada };
+    o.rincian[x.klaster] = x.jumlah; o.total += x.jumlah; if (String(x.diubah_pada) > String(o.diubah_pada)) { o.diubah_pada = x.diubah_pada; o.diubah_nama = x.diubah_nama; } m.set(k, o);
+  });
+  return [...m.values()].sort((a, b) => a.batch.localeCompare(b.batch) || String(a.provinsi || '').localeCompare(String(b.provinsi || '')));
+}
+export async function simpanPrelistAster(batch, provinsi, rows) {
+  await jeda(120); siapkan();
+  if (!bolehAster()) throw g('Prelist Aster diisi oleh Pokja Data.', '42501');
+  const b = teks(batch); if (!b) throw g('BATCH wajib diisi.');
+  let prov = ''; if (teks(provinsi)) { prov = provBaku(provinsi); if (!prov) throw g(`Provinsi "${provinsi}" tidak dikenal.`); }
+  d().aster_prelist ||= [];
+  let n = 0;
+  for (const r of rows || []) {
+    const kl = klasterTeks(r.klaster); if (!kl) throw g(`Klaster "${r.klaster}" tidak dikenal.`);
+    const j = Number(String(r.jumlah ?? '').replace(/\D/g, '')) || 0, i = d().aster_prelist.findIndex((x) => x.batch === b && (x.provinsi || '') === prov && x.klaster === kl);
+    if (!j) { if (i >= 0) d().aster_prelist.splice(i, 1); continue; }
+    const o = { id: i >= 0 ? d().aster_prelist[i].id : I.uid(), batch: b, provinsi: prov, klaster: kl, jumlah: j, diubah_nama: I.namaSaya(), diubah_pada: I.sekarang() };
+    if (i >= 0) d().aster_prelist[i] = o; else d().aster_prelist.push(o); n++;
+  }
+  I.log('UPDATE', 'aster', null, `Prelist Aster ${b}${prov ? ' · ' + prov : ''}: ${n} klaster`); I.simpan(); return n;
+}
+export async function hapusPrelistAster(batch, provinsi = '') {
+  await jeda(); siapkan(); if (!bolehAster()) throw g('Prelist Aster diisi oleh Pokja Data.', '42501');
+  const prov = teks(provinsi) ? provBaku(provinsi) || '' : '', sebelum = (d().aster_prelist || []).length;
+  d().aster_prelist = (d().aster_prelist || []).filter((x) => !(x.batch === teks(batch) && (x.provinsi || '') === prov));
+  I.simpan(); return sebelum - d().aster_prelist.length;
 }
 
 // =====================================================================================
@@ -1146,7 +1209,7 @@ export async function statusDokPm(bid) {
   const b = d().bnba.find((x) => x.id === bid); if (!b || !I.bnbaTerlihat(b)) throw g('Data PM tidak ditemukan.');
   const u = d().usulan.find((x) => x.id === b.usulan_id);
   return { bnba_id: b.id, nama: b.nama, usulan_id: u?.id, no_register: u?.no_register, status_cair: statusCair(b.usulan_id), boleh_putuskan: I.isSA() || kapokjaDi(b.pokja_id),
-    kategori: ['sebelum_usaha', 'saat_penyaluran', 'supermonev'].map((k) => ({ kode: k, label: LABEL_PM[k], maks: 2, boleh: bolehDokPm(b.pokja_id, k), opsional: k === 'supermonev',
+    kategori: ['foto_pm', 'sebelum_usaha', 'saat_penyaluran', 'supermonev'].map((k) => ({ kode: k, label: LABEL_PM[k], maks: k === 'foto_pm' ? 1 : 2, boleh: bolehDokPm(b.pokja_id, k), opsional: k === 'supermonev' || k === 'foto_pm',
       berkas: berkasDari('dok_pm', b.id).filter((x) => x.jenis === k).concat(k === 'supermonev' ? (d().supermonev || []).filter((s) => s.bnba_id === b.id).flatMap((s) => berkasDari('smv', s.id)) : []), tanpa: I.salin(d().dok_tanpa.find((t) => t.bnba_id === b.id && t.kategori === k) || null) })) };
 }
 export async function dokPmUsulan(uid) {

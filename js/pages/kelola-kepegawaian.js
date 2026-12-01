@@ -1,4 +1,4 @@
-// Kepegawaian & OJT (workspace Pokja Kepegawaian; OJT juga Pokja TU): kelola pegawai pusat & SDM pendamping,
+// Kepegawaian & OJT (workspace Pokja Kepegawaian; OJT juga Pokja TU): kelola pegawai pusat & PPPK Pendamping Lapangan,
 // sinkron dari akun SITASI, impor Excel, dan OJT beserta berkas (undangan, daftar hadir, laporan).
 import { html, raw, angka, debounce } from '../core/util.js';
 import { ikon } from '../core/icons.js';
@@ -21,10 +21,10 @@ export async function render(el, { sesi: s }) {
   let tab = bolehPeg ? 'pusat' : 'ojt', q = '';
   const pokja = await pokjaCepat();
   const opsiPokja = pokja.map((p) => [p.id, p.nama_pendek]);
-  const daftarTab = () => [...(bolehPeg ? [['pusat', 'Pegawai Kantor Pusat'], ['pendamping', 'SDM Pendamping']] : []), ['ojt', 'OJT']];
+  const daftarTab = () => [...(bolehPeg ? [['pusat', 'Pegawai Kantor Pusat'], ['pendamping', 'PPPK Pendamping Lapangan']] : []), ['ojt', 'OJT']];
   el.innerHTML = String(html`
     ${judulHalaman({ pill: 'Workspace Kepegawaian', sorot: 'Kepegawaian', sisa: '& OJT',
-      sub: bolehPeg ? 'Kelola data pegawai kantor pusat dan SDM pendamping lapangan. Tautkan pegawai ke akun SITASI agar dapat mengisi jadwalnya sendiri.' : 'Pokja TU mengelola OJT (On the Job Training) beserta berkasnya.',
+      sub: bolehPeg ? 'Kelola data pegawai kantor pusat dan PPPK Pendamping Lapangan. Tautkan pegawai ke akun SITASI agar dapat mengisi jadwalnya sendiri.' : 'Pokja TU mengelola OJT (On the Job Training) beserta berkasnya.',
       aksi: '<div data-aksi style="display:flex;gap:10px;flex-wrap:wrap"></div>' })}
     <div data-tabs></div>
     <section class="card filter-card" style="margin-bottom:16px" data-cari-kartu><label class="input-ikon">${raw(ikon('search', 18))}<input class="input" data-q placeholder="Cari nama, NIP, jabatan" aria-label="Cari"></label></section>
@@ -52,7 +52,7 @@ export async function render(el, { sesi: s }) {
     { judul: 'Kontak', kolom: [{ k: 'no_hp', l: 'No. HP', tipe: 'tel' }, { k: 'email', l: 'Email', tipe: 'email' }, { k: 'catatan', l: 'Catatan', tipe: 'area', lebar: true, baris: 2 }] },
   ];
   const formPeg = (lama = null) => bukaFormulir({
-    judul: lama ? 'Ubah ' + lama.nama : tab === 'pusat' ? 'Tambah Pegawai Kantor Pusat' : 'Tambah SDM Pendamping', defs: defsPeg(lama?.jenis || tab), data: lama || { status: 'Aktif' },
+    judul: lama ? 'Ubah ' + lama.nama : tab === 'pusat' ? 'Tambah Pegawai Kantor Pusat' : 'Tambah PPPK Pendamping Lapangan', defs: defsPeg(lama?.jenis || tab), data: lama || { status: 'Aktif' },
     atas: lama?.akun_email ? String(html`<div class="info-card biru" style="margin-bottom:16px">${raw(ikon('link', 20, 'ik'))}<span>Tertaut ke akun SITASI <b>${lama.akun_email}</b>: pegawai ini dapat mengisi jadwalnya sendiri.</span></div>`) : '',
     simpan: async (o) => { await api.simpanPegawai({ ...o, id: lama?.id, jenis: lama?.jenis || tab, pengguna_id: lama?.pengguna_id || null }); toast('Data pegawai tersimpan.'); segar(); },
   });
@@ -80,7 +80,7 @@ export async function render(el, { sesi: s }) {
   const gPeg = (d) => {
     barisPeg = d.baris;
     if (!d.baris.length) { $('[data-isi]').innerHTML = String(kosong({ ikonNama: 'pegawai', judul: 'Belum ada data', teks: 'Tambah satu per satu, impor Excel, atau sinkron dari akun SITASI.' })); return; }
-    $('[data-isi]').innerHTML = String(html`<div class="card-head" style="padding:20px 20px 8px"><h2 class="card-title">${tab === 'pusat' ? 'Pegawai Kantor Pusat' : 'SDM Pendamping'}</h2><span class="badge b-proc">${angka(d.total)} orang</span></div>
+    $('[data-isi]').innerHTML = String(html`<div class="card-head" style="padding:20px 20px 8px"><h2 class="card-title">${tab === 'pusat' ? 'Pegawai Kantor Pusat' : 'PPPK Pendamping Lapangan'}</h2><span class="badge b-proc">${angka(d.total)} orang</span></div>
       ${tabel(d.baris, [
         ['Nama', (p) => html`<div class="sel-utama"><b>${p.nama}</b><small class="mono">${p.nip || ''}</small></div>`],
         ['Jabatan', (p) => html`<div class="sel-utama">${p.jabatan || '—'}<small>${p.golongan || ''}</small></div>`],
@@ -133,8 +133,8 @@ export async function render(el, { sesi: s }) {
       return;
     }
     if (x('[data-impor]')) {
-      return bukaImpor({ judul: 'Impor Data Pegawai', kolom: KOLOM_IMPOR, ket: 'Kolom "Jenis" diisi <b>pusat</b> atau <b>pendamping</b>. Nama + provinsi (atau NIP) yang sudah ada dilewati.',
-        wajib: (o) => !!o.nama, ubah: (o) => ({ ...o, jenis: /pendamping/i.test(o.jenis || '') ? 'pendamping' : /pusat/i.test(o.jenis || '') ? 'pusat' : tab }),
+      return bukaImpor({ judul: 'Impor Data Pegawai', kolom: KOLOM_IMPOR, ket: 'Kolom "Jenis" diisi <b>pusat</b> atau <b>pendamping</b> (PPPK Pendamping Lapangan). Nama + provinsi (atau NIP) yang sudah ada dilewati.',
+        wajib: (o) => !!o.nama, ubah: (o) => ({ ...o, jenis: /pendamping|pppk/i.test(o.jenis || '') ? 'pendamping' : /pusat/i.test(o.jenis || '') ? 'pusat' : tab }),
         kirim: (rows, uji) => api.imporPegawai(rows, uji), pratinjauKolom: ['_baris', 'nama', 'jenis', 'jabatan', 'provinsi'],
         template: { nama: 'Template-Pegawai', data: [['Nama Pendamping', 'pendamping', '', 'Pendamping Rehabilitasi Sosial', '', '', 'Jawa Barat', 'Kab. Bogor', '0812-0000-0000', '', '2024-02-01', 'Aktif']] }, onSelesai: segar });
     }

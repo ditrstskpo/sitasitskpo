@@ -162,7 +162,7 @@ export async function render(el, { sesi: s }) {
       <a href="#/data-lks" class="mini-stat"><b>${angka(d.lks.multi)}</b><span>LKS multi layanan</span></a>
       <a href="#/data-aster" class="mini-stat"><b>${angka(d.aster.total)}</b><span>Target survei Aster</span></a>
       <a href="#/data-aster" class="mini-stat"><b>${angka(d.aster.pendamping)}</b><span>Pendamping lapangan (Aster)</span></a>
-      <a href="#/data-kepegawaian" class="mini-stat"><b>${angka(d.pegawai.pusat)}</b><span>Pegawai kantor pusat · ${angka(d.pegawai.pendamping)} SDM pendamping</span></a>
+      <a href="#/data-kepegawaian" class="mini-stat"><b>${angka(d.pegawai.pusat)}</b><span>Pegawai kantor pusat · ${angka(d.pegawai.pendamping)} PPPK Pendamping Lapangan</span></a>
       <a href="#/data-kepegawaian?tab=ojt" class="mini-stat"><b>${angka(d.ojt_bulan_ini)}</b><span>OJT bulan ini</span></a>`);
     if (pertama) { pertama = false; pasangEfek(el); } else segarkanEfek(el);
   };

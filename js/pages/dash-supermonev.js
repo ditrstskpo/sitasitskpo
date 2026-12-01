@@ -54,9 +54,9 @@ export async function render(el, { sesi: s }) {
       <div data-tbl-prov style="position:relative;z-index:1"></div>
     </section>
     <div class="grid grid-2" style="margin-bottom:24px"><div data-g="hasil-klaster"></div><div data-g="putaran"></div></div>
+    <div data-rincian hidden style="margin-bottom:24px"></div>
     <div class="grid grid-2" style="margin-bottom:24px"><div data-g="kendala"></div><div data-g="terbaru"></div></div>
-    <div class="grid grid-2" style="margin-bottom:24px"><div data-g="klaster"></div><div data-g="petugas"></div></div>
-    <div data-rincian hidden></div>`);
+    <div class="grid grid-2" style="margin-bottom:24px"><div data-g="klaster"></div><div data-g="petugas"></div></div>`);
   pasangEfek(el);
   const $ = (q) => el.querySelector(q);
 
@@ -84,15 +84,15 @@ export async function render(el, { sesi: s }) {
       <div class="sp-tengah kaca-gelap"><h3>Distribusi hasil penilaian</h3>
         ${donat(hasil, { tengah: satuan, ukuran: 150, warna: hasil.map((x) => HASIL[x.kode].c) })}
         <h3 style="margin-top:18px">Pendapatan bersih rata-rata per bulan</h3>${bandingPendapatan(d.dasar_rata, d.bersih_rata, { gelap: true })}</div>
-      <div class="sp-kanan kaca-gelap"><h3>${raw(ikon('shield', 18))} Kinerja verifikator</h3>
+      <div class="sp-kanan kaca-gelap"><div class="spk-a"><h3>${raw(ikon('shield', 18))} Kinerja verifikator</h3>
         ${d.verifikator.length ? html`<div class="verifikator-daftar">${d.verifikator.map((v, i) => html`<div class="vf" style="--i:${i}"><span class="vf-av">${raw(ikon('badge-check', 18))}</span>
-          <span><b>${v.nama}</b><small>rata-rata ${angka(v.rata_hari)} hari sejak diajukan</small></span><b class="vf-n">${angka(v.n)}</b></div>`)}</div>` : html`<p class="redup">Belum ada verifikasi.</p>`}
-        <h3 style="margin-top:18px">Pekerjaan tertunda</h3>
+          <span><b>${v.nama}</b><small>rata-rata ${angka(v.rata_hari)} hari sejak diajukan</small></span><b class="vf-n">${angka(v.n)}</b></div>`)}</div>` : html`<p class="redup">Belum ada verifikasi.</p>`}</div>
+        <div class="spk-b"><h3>Pekerjaan tertunda</h3>
         <div class="mini-statistik">
           <a class="mini-stat" href="#/supermonev?tab=antrean"><b>${angka(d.menunggu)}</b><span>Menunggu verifikasi</span></a>
           <div><b>${angka(d.perbaikan)}</b><span>Dikembalikan ke petugas</span></div>
           <a class="mini-stat" href="#/penugasan-supermonev"><b>${angka(d.belum_ditugaskan)}</b><span>Belum ditugaskan</span></a></div>
-        ${!totalAntre ? html`<p class="redup" style="margin-top:8px">${raw(ikon('check-circle', 16))} Tidak ada pekerjaan tertunda.</p>` : ''}</div>`);
+        ${!totalAntre ? html`<p class="redup" style="margin-top:8px">${raw(ikon('check-circle', 16))} Tidak ada pekerjaan tertunda.</p>` : ''}</div></div>`);
 
     dataDash = d; gambarPetaSmv();
 
@@ -110,9 +110,9 @@ export async function render(el, { sesi: s }) {
         <p>${k.ringkasan}</p><footer><b>${k.nama}</b> · ${k.kabkota || ''} ${lencanaHasil(k.hasil)}</footer></blockquote>`)}</div>` : kosong({ ikonNama: 'msg', judul: 'Belum ada kendala tercatat' }), { tunda: 60 }));
     const bl = d.belanja || {};
     el.querySelector('[data-g="petugas"]').innerHTML = String(kartuGrafik('Kinerja Petugas & Verifikasi Belanja', 'Penugasan per petugas dan kelengkapan bukti belanja / BAST',
-      html`<div class="table-wrap"><table class="tbl ringkas"><thead><tr><th>Petugas</th><th class="kanan">Ditugaskan</th><th class="kanan">Selesai</th><th>Progres</th></tr></thead><tbody>
-        ${d.petugas.map((p) => html`<tr><td>${p.nama}</td><td class="kanan">${angka(p.ditugaskan)}</td><td class="kanan">${angka(p.selesai)}</td><td style="min-width:140px">${meter(p.ditugaskan ? (p.selesai / p.ditugaskan) * 100 : 0, { warna: '#17824A', label: 'Progres ' + p.nama })}</td></tr>`)}
-        ${!d.petugas.length ? html`<tr><td colspan="4" class="redup">Belum ada penugasan.</td></tr>` : ''}</tbody></table></div>
+      html`${d.petugas.length ? html`<ul class="ptg-daftar">${d.petugas.map((p, i) => html`<li style="--i:${i}"><div class="ptg-nm"><b>${p.nama}</b><small>${angka(p.selesai)} dari ${angka(p.ditugaskan)} tugas selesai</small></div>
+          ${meter(p.ditugaskan ? (p.selesai / p.ditugaskan) * 100 : 0, { warna: '#17824A', label: 'Progres ' + p.nama })}</li>`)}</ul>
+        ${tabelGrafik(d.petugas, [['nama', 'Petugas'], ['ditugaskan', 'Ditugaskan', angka], ['selesai', 'Selesai', angka]])}` : html`<p class="redup">Belum ada penugasan.</p>`}
       <div class="belanja-ringkas"><span class="ubin emas">${raw(ikon('receipt', 20))}</span><div><b>Verifikasi belanja, BAST & inventaris</b>
         <small>${angka(bl.terverifikasi)} dari ${angka(bl.layak)} PM wajib · ${angka(bl.menunggu)} menunggu verifikasi</small>${meter(bl.layak ? (bl.terverifikasi / bl.layak) * 100 : 0, { warna: '#C99A06', label: 'Belanja terverifikasi' })}</div>
         <a class="btn btn-ghost btn-sm" href="#/verifikasi-belanja">Buka ${raw(ikon('arrow-right', 16))}</a></div>`, { tunda: 60 }));
@@ -160,19 +160,23 @@ export async function render(el, { sesi: s }) {
   const warnaHasil = (k) => (k === 'belum' ? '#A9B4BF' : HASIL[k].c), labelHasil5 = (k) => (k === 'belum' ? 'Belum dinilai' : HASIL[k].l);
   function gambarHasilKlaster() {
     const rows = dataKeb?.per_klaster || [];
-    const isi = rows.length ? html`<div class="tumpuk">${rows.map((p, i) => html`<div class="tumpuk-baris" style="--i:${i}"><span class="tb-nm" title="${p.label}">${p.label}</span>
+    if (klasterPilih && !rows.some((x) => x.label === klasterPilih)) { klasterPilih = ''; tutupRincian(); }
+    // v2.15.0: klik baris klaster → rincian (jumlah per hasil + daftar nama & NIK) tepat di bawah kartu ini
+    const isi = rows.length ? html`<div class="tumpuk tumpuk-klik">${rows.map((p, i) => html`<div class="tumpuk-baris${p.label === klasterPilih ? ' aktif' : ''}" style="--i:${i}" role="button" tabindex="0"
+        data-kunci="${p.label}" aria-pressed="${p.label === klasterPilih}" aria-label="${p.label}: ${angka(p.berhasil + p.catatan)} dari ${angka(p.disalur)} PM berhasil. Klik untuk rincian."><span class="tb-nm" title="${p.label}">${p.label}</span>
       <span class="tb-trek">${[['berhasil', p.berhasil], ['berhasil_catatan', p.catatan], ['perlu_pendampingan', p.pendampingan], ['tidak_berhasil', p.tidak], ['belum', p.belum]].filter(([, n]) => n > 0)
-        .map(([k, n]) => html`<i style="--w:${(n / p.disalur) * 100}%;--c:${warnaHasil(k)}" data-tip="${p.label} · ${labelHasil5(k)}: ${angka(n)} PM" tabindex="0"></i>`)}</span><b title="${angka(p.berhasil + p.catatan)} dari ${angka(p.disalur)} PM berhasil">${angka(p.persen)}%</b></div>`)}
+        .map(([k, n]) => html`<i style="--w:${(n / p.disalur) * 100}%;--c:${warnaHasil(k)}" data-tip="${p.label} · ${labelHasil5(k)}: ${angka(n)} PM"></i>`)}</span><b title="${angka(p.berhasil + p.catatan)} dari ${angka(p.disalur)} PM berhasil">${angka(p.persen)}%</b></div>`)}
       <div class="legenda-mini">${URUT_HASIL5.map((k) => html`<span><i style="background:${warnaHasil(k)}"></i>${labelHasil5(k)}</span>`)}</div></div>
       ${tabelGrafik(rows, [['label', 'Klaster'], ['disalur', 'Disalurkan', angka], ['berhasil', 'Berhasil', angka], ['catatan', 'Dgn catatan', angka], ['pendampingan', 'Pendampingan', angka], ['tidak', 'Tidak berhasil', angka], ['belum', 'Belum dinilai', angka], ['persen', '% berhasil', (v) => angka(v) + '%']])}`
       : kosong({ ikonNama: 'chart', judul: 'Belum ada PM yang disalurkan' });
-    el.querySelector('[data-g="hasil-klaster"]').innerHTML = String(kartuGrafik('Keberhasilan per Klaster', 'Setiap klaster dipisah (Gelandangan, Pengemis, Pemulung, KPO, PMIB, …). Panjang batang = PM yang sudah disalurkan; angka = % berhasil.', isi));
+    el.querySelector('[data-g="hasil-klaster"]').innerHTML = String(kartuGrafik('Keberhasilan per Klaster', 'Setiap klaster dipisah (Gelandangan, Pengemis, Pemulung, KPO, PMIB, …). Panjang batang = PM yang sudah disalurkan; angka = % berhasil. Klik salah satu klaster untuk melihat rinciannya: jumlah per hasil, nama, dan NIK.', isi));
     segarkanEfek(el.querySelector('[data-g="hasil-klaster"]'));
   }
   async function muatKeberhasilan() {
     const ff = ffAktif();
     try { await swr('smv:keb:' + JSON.stringify(ff), () => api.smvKeberhasilan(ff), (r) => { dataKeb = r; gambarHasilKlaster(); gambarPetaSmv(); }, { ttl: 20_000 }); }
-    catch (e) { el.querySelector('[data-g="hasil-klaster"]').innerHTML = String(kartuGrafik('Keberhasilan per Klaster', '', kotakGalat(pesanGalat(e)))); }
+    catch (e) { el.querySelector('[data-g="hasil-klaster"]').innerHTML = String(kartuGrafik('Keberhasilan per Klaster', '', kotakGalat(pesanGalat(e)))); return; }
+    if (klasterPilih) bukaRincian(klasterPilih);
   }
   el.addEventListener('click', (e) => {
     const b = e.target.closest('[data-peta-mode]'); if (!b) return;
@@ -181,15 +185,14 @@ export async function render(el, { sesi: s }) {
     gambarPetaSmv();
   });
 
-  // ---- v2.13.1: PM per Klaster PPKS (klik batang → rincian) ----
-  const ST = [['lanjut', 'Sudah dimonev & berlanjut', '#17824A'], ['berhenti', 'Pernah dimonev, tidak dilanjutkan', '#C99A0E'], ['belum', 'Belum pernah dimonev', '#D9644A']];
+  // ---- v2.15.0: "PM jatuh tempo" per klaster (hanya grafik); rincian dibuka dari "Keberhasilan per Klaster" ----
+  const ST = [['lanjut', 'Sudah dimonev & berlanjut', '#17824A'], ['berhenti', 'Pernah dimonev, tidak dilanjutkan', '#C99A0E'], ['belum', 'Jatuh tempo, belum pernah dimonev', '#D9644A'], ['tempo', 'Belum jatuh tempo', '#8FA3B5']];
   let klasterPilih = '', dataKlaster = [];
   const ffAktif = () => Object.fromEntries(Object.entries(f).filter(([k, v]) => v && ['pokja', 'provinsi', 'klaster'].includes(k)));
   function gambarKlaster(rows) {
     dataKlaster = rows || [];
-    if (klasterPilih && !dataKlaster.some((x) => x.label === klasterPilih)) { klasterPilih = ''; tutupRincian(); }
-    el.querySelector('[data-g="klaster"]').innerHTML = String(kartuGrafik('PM per Klaster PPKS', 'Jumlah PM yang jadwal monitoringnya sudah jatuh tempo. Klik salah satu batang untuk melihat rinciannya di bawah.',
-      html`${batang(dataKlaster, { warna: '#3E66B3', tipLabel: 'PM', kunci: 'label', aktif: klasterPilih })}
+    el.querySelector('[data-g="klaster"]').innerHTML = String(kartuGrafik('PM jatuh tempo', 'Jumlah PM per klaster yang jadwal monitoringnya sudah jatuh tempo, beserta status monitoringnya.',
+      html`${batang(dataKlaster, { warna: '#3E66B3', tipLabel: 'PM jatuh tempo' })}
         ${tabelGrafik(dataKlaster, [['label', 'Klaster'], ['n', 'PM', angka], ['lanjut', 'Berlanjut', angka], ['berhenti', 'Tidak dilanjutkan', angka], ['belum', 'Belum pernah', angka]])}`));
     segarkanEfek(el.querySelector('[data-g="klaster"]'));
   }
@@ -209,10 +212,10 @@ export async function render(el, { sesi: s }) {
     const w = $('[data-rincian]'), tot = Math.max(r.total, 1);
     w.hidden = false;
     w.innerHTML = String(html`<section class="card rincian-klaster" aria-live="polite">
-      <div class="rk-kepala"><div><h3>Rincian klaster: ${r.klaster}</h3><p class="ket">${angka(r.total)} PM yang jadwal monitoringnya sudah jatuh tempo</p></div>
+      <div class="rk-kepala"><div><h3>Rincian klaster: ${r.klaster}</h3><p class="ket">${angka(r.total)} PM yang sudah disalurkan (dasar yang sama dengan kartu Keberhasilan per Klaster)</p></div>
         <button class="btn btn-ghost btn-sm" data-tutup-rincian>${raw(ikon('x', 16))} Tutup</button></div>
       <div class="rk-status">${ST.map(([k, l, c]) => html`<div class="rk-st" style="--c:${c}"><b>${angka(r.status[k])}</b><span>${l}</span><small>${angka(Math.round(r.status[k] / tot * 1000) / 10)}% dari klaster ini</small></div>`)}</div>
-      <p class="rk-ket"><b>Berlanjut</b>: sudah pernah dimonev dan jadwal terbarunya masih terisi. <b>Tidak dilanjutkan</b>: sudah pernah dimonev tetapi dua jadwal terakhir yang sudah jatuh tempo tidak terisi. <b>Belum pernah</b>: belum ada isian monitoring yang terverifikasi.</p>
+      <p class="rk-ket"><b>Berlanjut</b>: sudah pernah dimonev dan jadwal terbarunya masih terisi. <b>Tidak dilanjutkan</b>: sudah pernah dimonev tetapi dua jadwal terakhir yang sudah jatuh tempo tidak terisi. <b>Jatuh tempo, belum pernah dimonev</b>: jadwal sudah tiba tetapi belum ada isian terverifikasi. <b>Belum jatuh tempo</b>: monitoring pertama baru dimulai 3 bulan setelah cair.</p>
       <h4 class="rk-sub">Hasil penilaian <small>(isian terverifikasi terakhir setiap PM) · klik kotak untuk menyaring daftar</small></h4>
       <div class="rk-hasil">${URUT_HASIL5.map((k) => html`<button type="button" class="rk-st rk-h" style="--c:${warnaHasil(k)}" data-saring-hasil="${k}" aria-pressed="false"><b>${angka(r.hasil?.[k] || 0)}</b><span>${labelHasil5(k)}</span><small>${angka(Math.round((r.hasil?.[k] || 0) / tot * 1000) / 10)}%</small></button>`)}</div>
       <div class="legenda-mini">${ST.map(([, l, c]) => html`<span><i style="background:${c}"></i>${l}</span>`)}</div>
@@ -235,12 +238,12 @@ export async function render(el, { sesi: s }) {
     const q = cariPm.toLowerCase();
     const rows = rincianPm.filter((x) => (!saringHasil || (x.hasil || 'belum') === saringHasil) && (!q || x.nama.toLowerCase().includes(q) || String(x.nik).startsWith(q)));
     const tampil = semuaPm ? rows : rows.slice(0, 25);
-    w.innerHTML = String(rows.length ? html`<div class="table-wrap"><table class="tbl ringkas"><thead><tr><th>Nama &amp; NIK</th><th>Wilayah</th><th>Hasil terakhir</th><th>Monitoring</th><th class="aksi">Profil</th></tr></thead><tbody>
+    w.innerHTML = String(rows.length ? html`<div class="table-wrap"><table class="tbl ringkas rk-tabel"><thead><tr><th>Nama &amp; NIK</th><th>Wilayah &amp; SK</th><th>Hasil terakhir</th><th>Monitoring</th><th class="aksi">Profil</th></tr></thead><tbody>
       ${tampil.map((x) => html`<tr><td><a class="tautan" href="#/pm/${x.nik}"><b>${x.nama}</b></a><small class="mono" style="display:block">${x.nik}</small></td>
-        <td>${x.kabkota || '—'}<small class="redup" style="display:block">${x.provinsi || ''}${x.pokja ? ' · Pokja ' + x.pokja : ''}</small></td>
+        <td>${x.kabkota || '—'}<small class="redup" style="display:block">${x.provinsi || ''}${x.pokja ? ' · Pokja ' + x.pokja : ''}</small>${x.no_sk ? html`<small class="redup mono" style="display:block">SK ${x.no_sk}</small>` : ''}</td>
         <td>${x.hasil ? lencanaHasil(x.hasil) : html`<span class="badge b-lock kecil">Belum dinilai</span>`}${x.label_putaran ? html`<small class="redup" style="display:block">${x.label_putaran}</small>` : ''}</td>
         <td><small>${ST_LABEL[x.st] || '—'}</small></td>
-        <td class="aksi"><div style="display:flex;gap:6px"><a class="btn btn-sm btn-ghost" href="#/pm/${x.nik}">${raw(ikon('eye', 15))} Lihat</a>
+        <td class="aksi"><div class="rk-aksi"><a class="btn btn-sm btn-ghost" href="#/pm/${x.nik}">${raw(ikon('eye', 15))} Lihat</a>
           <button type="button" class="btn btn-sm btn-secondary" data-rk-unduh="${x.nik}">${raw(ikon('download', 15))} Unduh</button></div></td></tr>`)}</tbody></table></div>
       ${rows.length > tampil.length ? html`<div style="text-align:center;margin-top:8px"><button type="button" class="btn btn-ghost btn-sm" data-rk-semua>Tampilkan semua ${angka(rows.length)} PM</button></div>` : ''}`
       : html`<p class="redup">Tidak ada PM yang cocok.</p>`);
@@ -255,7 +258,7 @@ export async function render(el, { sesi: s }) {
     if (u) { const x = rincianPm.find((y) => y.nik === u.dataset.rkUnduh); return bukaEksporProfil({ nik: u.dataset.rkUnduh, nama: x?.nama || '', cakupan: 'smv' }); }
   });
   async function bukaRincian(klaster) {
-    klasterPilih = klaster; gambarKlaster(dataKlaster);
+    klasterPilih = klaster; gambarHasilKlaster();
     const w = $('[data-rincian]'); w.hidden = false;
     w.innerHTML = String(html`<section class="card rincian-klaster"><div class="skel" style="height:220px;border-radius:16px"></div></section>`);
     w.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' });
@@ -265,16 +268,15 @@ export async function render(el, { sesi: s }) {
   async function muatKlaster() {
     const ff = ffAktif();
     try { await swr('smv:klaster:' + JSON.stringify(ff), () => api.smvKlasterPm(ff), gambarKlaster, { ttl: 20_000 }); }
-    catch (e) { el.querySelector('[data-g="klaster"]').innerHTML = String(kartuGrafik('PM per Klaster PPKS', '', kotakGalat(pesanGalat(e)))); }
-    if (klasterPilih) bukaRincian(klasterPilih);
+    catch (e) { el.querySelector('[data-g="klaster"]').innerHTML = String(kartuGrafik('PM jatuh tempo', '', kotakGalat(pesanGalat(e)))); }
   }
   el.addEventListener('click', (e) => {
-    if (e.target.closest('[data-tutup-rincian]')) { klasterPilih = ''; tutupRincian(); gambarKlaster(dataKlaster); return; }
-    const b = e.target.closest('[data-g="klaster"] [data-kunci]');
-    if (b) { const k = b.dataset.kunci; if (k === klasterPilih) { klasterPilih = ''; tutupRincian(); gambarKlaster(dataKlaster); } else bukaRincian(k); }
+    if (e.target.closest('[data-tutup-rincian]')) { klasterPilih = ''; tutupRincian(); gambarHasilKlaster(); return; }
+    const b = e.target.closest('[data-g="hasil-klaster"] [data-kunci]');
+    if (b) { const k = b.dataset.kunci; if (k === klasterPilih) { klasterPilih = ''; tutupRincian(); gambarHasilKlaster(); } else bukaRincian(k); }
   });
   el.addEventListener('keydown', (e) => {
-    const b = (e.key === 'Enter' || e.key === ' ') && e.target.closest('[data-g="klaster"] [data-kunci]');
+    const b = (e.key === 'Enter' || e.key === ' ') && e.target.closest('[data-g="hasil-klaster"] [data-kunci]');
     if (b) { e.preventDefault(); b.click(); }
   });
   async function muat() {

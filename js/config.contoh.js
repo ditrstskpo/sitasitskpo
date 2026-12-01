@@ -29,9 +29,11 @@ export const CONFIG = {
 
   // Keluar otomatis bila tidak ada aktivitas selama sekian jam (bawaan 4).
   IDLE_JAM: 4,
-  VERSI: '2.14.0',
+  VERSI: '2.15.0',
 
   // Berkas aset resmi dari Direktorat (letakkan di folder assets/)
   LOGO: 'assets/logo-sitasi.png',
+  // v2.15.0: logo Kementerian Sosial di samping logo SITASI pada berkas PPTX dan PDF
+  LOGO_KEMENSOS: 'assets/logo-kemensos.png',
   FOTO_GEDUNG: 'assets/gedung-kemensos.jpg',
 };

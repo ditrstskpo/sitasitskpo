@@ -1,0 +1,89 @@
+/* =====================================================================
+   SITASI TSKPO — v2.15.0 (Perbaikan ke-12)
+   ===================================================================== */
+
+/* ---- Keberhasilan per Klaster: baris klaster dapat diklik → rincian tepat di bawah kartu */
+.tumpuk-klik .tumpuk-baris { cursor: pointer; border-radius: 10px; padding: 5px 8px; margin: 0 -8px; transition: background .15s var(--ease), box-shadow .15s var(--ease); }
+.tumpuk-klik .tumpuk-baris:hover, .tumpuk-klik .tumpuk-baris:focus-visible { background: var(--hijau-latar); outline: none; }
+.tumpuk-klik .tumpuk-baris.aktif { background: var(--hijau-latar); box-shadow: inset 4px 0 0 var(--hijau); }
+.tumpuk-klik .tumpuk-baris .tb-nm { font-weight: 700; }
+.rk-status { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 860px) { .rk-status { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ---- Dashboard Supermonev: pita "Hasil Monitoring" tetap rapi pada ukuran teks normal maupun besar.
+        Lebar kolom ditentukan oleh lebar pita (container query), bukan lebar layar, karena menu samping ikut memakan ruang.
+        Satuan rem membuat titik patah ikut membesar saat ukuran teks dinaikkan (A+). */
+.smv-fajar { container-type: inline-size; container-name: pita-smv; }
+.sp-legenda > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.sp-legenda .lencana-hasil { justify-self: start; max-width: 100%; white-space: normal; text-align: left; line-height: 1.25; }
+.sp-legenda b { min-width: 2.5ch; text-align: right; }
+.vf > span:nth-child(2) { min-width: 0; }
+.vf b { line-height: 1.3; overflow-wrap: anywhere; }
+.vf small { display: block; line-height: 1.35; margin-top: 2px; }
+.smv-panggung .banding-baris { min-width: 0; }
+@container pita-smv (max-width: 66rem) {
+  .smv-panggung { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .smv-panggung .sp-kanan { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 18px; align-items: start; }
+  .smv-panggung .sp-kanan .mini-statistik { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container pita-smv (max-width: 46rem) {
+  .smv-panggung { grid-template-columns: minmax(0, 1fr); }
+  .smv-panggung .sp-kanan { grid-template-columns: minmax(0, 1fr); }
+  .smv-panggung .sp-kanan .mini-statistik { grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }
+}
+.spk-b { margin-top: 18px; }
+@container pita-smv (max-width: 66rem) { .spk-b { margin-top: 0; } }
+@container pita-smv (max-width: 46rem) { .spk-b { margin-top: 18px; } }
+/* Peringkat wilayah & ringkasan: nama provinsi panjang tidak mendorong angka keluar kartu */
+.pw-daftar li { min-width: 0; }
+.pw-nm { min-width: 0; } .pw-nm b, .pw-nm small { overflow-wrap: anywhere; }
+/* Kolom tengah (donat + legenda): bila sempit, legenda turun ke bawah donat agar label tidak terpotong */
+.smv-panggung .sp-tengah { container-type: inline-size; }
+@container (max-width: 24rem) {
+  .sp-tengah .g-donat { flex-direction: column; align-items: stretch; }
+  .sp-tengah .g-donat > svg { align-self: center; }
+  .sp-tengah .banding-baris { grid-template-columns: minmax(0, 7.5rem) minmax(0, 1fr) auto; }
+}
+/* Kinerja petugas: daftar (bukan tabel lebar) agar tidak terpotong pada layar sempit / teks besar */
+.ptg-daftar { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 12px; }
+.ptg-daftar li { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(7rem, 1fr); gap: 14px; align-items: center; padding-bottom: 10px; border-bottom: 1px solid var(--garis-halus); }
+.ptg-daftar li:last-child { border-bottom: 0; padding-bottom: 0; }
+.ptg-nm { min-width: 0; display: grid; gap: 2px; } .ptg-nm b { color: var(--judul); overflow-wrap: anywhere; } .ptg-nm small { color: var(--redup); font-size: .8125rem; }
+@media (max-width: 520px) { .ptg-daftar li { grid-template-columns: minmax(0, 1fr); gap: 6px; } }
+
+/* ---- Ekspor PPTX Supermonev: centang PM, pilihan isi berkas, slide 4 dokumentasi */
+.pd-centang li { display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: center; gap: 4px; }
+.pd-cek { display: grid; place-items: center; width: 30px; height: 44px; cursor: pointer; }
+.pd-cek input { width: 18px; height: 18px; accent-color: #F2C94C; cursor: pointer; }
+.pd-ket { margin: 10px 2px 0; font-size: .8125rem; color: var(--gelap-teks2); }
+.pd-ket .tautan { color: #F2C94C; background: none; border: 0; padding: 0; font: inherit; text-decoration: underline; cursor: pointer; }
+.ek-satu { grid-template-columns: minmax(0, 1fr) !important; }
+.ek-smv .ek-pilihan label.nonaktif { opacity: .55; }
+.ek-smv .ek-pilihan select { margin-top: 6px; width: 100%; }
+.sl-dok .sl-kotak { align-content: stretch; grid-template-rows: auto minmax(0, 1fr); }
+.sl-dok img { width: 100%; height: 100%; min-height: 0; object-fit: cover; border-radius: .8cqw; background: #E3E8EE; }
+.sl-kosong { display: grid; place-items: center; text-align: center; border: 1.5px dashed #C9D2DC; border-radius: .8cqw; color: #66717E; font-style: italic; font-size: 1.3cqw; background: #F2F5F8; padding: 1cqw; }
+.ek-smv .ek-pilihan select { grid-column: 2; }
+
+/* ---- Aster: prelist per klaster & capaian */
+.pl-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 14px; }
+@media (max-width: 640px) { .pl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.capaian-kl { display: grid; grid-template-columns: minmax(7rem, max-content) minmax(0, 1fr) max-content; gap: 12px 14px; align-items: center; }
+/* satu kisi untuk semua baris → panjang trek sama di setiap klaster */
+.capaian-kl .ck-baris { display: contents; }
+.ck-nm { font-weight: 700; color: var(--judul); overflow-wrap: anywhere; }
+.ck-trek { position: relative; height: 16px; border-radius: 8px; background: var(--garis-halus); overflow: hidden; display: flex; }
+.ck-trek i { display: block; height: 100%; width: var(--w); background: var(--c); }
+.ck-trek i + i { border-left: 2px solid #fff; }
+.ck-angka { font-size: .8125rem; color: var(--teks); white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
+.ck-angka b { color: var(--judul); font-size: .9375rem; }
+@media (max-width: 640px) { .capaian-kl { grid-template-columns: minmax(0, 1fr); gap: 16px; } .capaian-kl .ck-baris { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .ck-nm { overflow-wrap: normal; } .ck-angka { white-space: normal; text-align: left; } }
+/* tabel capaian: judul kolom boleh dua baris agar semua kolom muat tanpa geser */
+.tbl-capaian th { white-space: normal; overflow-wrap: normal; word-break: normal; hyphens: none; line-height: 1.3; vertical-align: bottom; padding: 12px 10px; font-size: .75rem; letter-spacing: .02em; }
+.tbl-capaian td { padding: 10px; } .tbl-capaian td:first-child { white-space: nowrap; }
+
+/* ---- Rincian klaster: tombol Lihat & Unduh bertumpuk agar kolom Profil tidak terpotong */
+.rk-tabel th, .rk-tabel td { padding-left: 12px; padding-right: 12px; }
+.rk-aksi { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+.rk-aksi .btn { justify-content: center; }

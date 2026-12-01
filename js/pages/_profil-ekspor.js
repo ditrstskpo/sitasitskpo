@@ -21,7 +21,7 @@ export function bukaEksporProfil({ nik, nama = '', d = null, format = 'pdf', cak
       <h4>3. Untuk siapa</h4>
       ${pilihan('mode', [['internal', 'Internal Direktorat', 'NIK dan No. KK tampil lengkap (tanpa samaran). Pembukaan data tercatat.', 'shield'],
         ['luar', 'Instansi luar', 'NIK, No. KK, nama ibu, alamat jalan, dan rekening disamarkan', 'eye-off']], 'internal')}
-      <label class="cek-pil" style="margin:12px 0 0"><input type="checkbox" data-ek-foto checked><span>Sertakan foto dokumentasi</span></label>
+      <label class="cek-pil" style="margin:12px 0 0"><input type="checkbox" data-ek-foto checked><span>Sertakan foto dokumentasi (foto profil PM pada sampul selalu ikut bila ada)</span></label>
       <div class="info-card biru" data-ek-progres hidden style="margin-top:12px"></div>
     </div>`),
     kaki: String(html`<button type="button" class="btn btn-ghost" data-batal>Batal</button><button type="button" class="btn btn-primary" data-ek-ok>${raw(ikon('download', 18))} Unduh</button>`) });
@@ -36,7 +36,8 @@ export function bukaEksporProfil({ nik, nama = '', d = null, format = 'pdf', cak
       const data = d || await api.bnbaPerNik(nik);
       const [smv, dok, penuh] = await Promise.all([
         api.smvRiwayatPm(data.bnba.id).catch(() => null),
-        (opsi.foto ? api.statusDokPm(data.bnba.id) : Promise.resolve(null)).catch(() => null),
+        // foto profil untuk sampul selalu dicari; foto dokumentasi lain hanya bila dicentang
+        api.statusDokPm(data.bnba.id).catch(() => null),
         // internal: buka data sensitif lengkap (tercatat di Log Aktivitas). Instansi luar: tidak perlu dibuka.
         opsi.mode === 'internal' ? api.bnbaLengkap(nik).catch(() => null) : Promise.resolve(null),
       ]);

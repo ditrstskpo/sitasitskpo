@@ -287,18 +287,20 @@ export async function bukaFormSmv({ bnba_id, putaran, onSelesai }) {
     if (!diam) toast('Draft tersimpan. Anda bisa melanjutkan kapan saja.');
     return r;
   }
+  // v2.15.0: tiga jenis foto — PM, usaha, kegiatan monitoring — otomatis masuk slide 4 Ekspor PPTX Supermonev
   async function gambarFoto() {
     const w = m.body.querySelector('[data-foto]'); if (!w) return;
     if (!v.id) {
-      w.innerHTML = String(html`<div class="galeri"><div class="galeri-kepala"><span class="ubin">${raw(ikon('camera', 20))}</span><div><b>Foto usaha (opsional)</b><small>Maks 2 foto · otomatis dikecilkan ≤ 1 MB</small></div></div>
+      w.innerHTML = String(html`<div class="galeri"><div class="galeri-kepala"><span class="ubin">${raw(ikon('camera', 20))}</span><div><b>Foto PM, foto usaha, dan foto kegiatan monitoring (opsional)</b><small>Otomatis dikecilkan ≤ 1 MB · masuk otomatis ke PPTX Supermonev</small></div></div>
         <button type="button" class="btn btn-secondary" data-siap-foto>${raw(ikon('camera', 18))} Siapkan unggah foto</button><p class="help">Draft disimpan dulu agar foto tertaut ke isian ini.</p></div>`);
       return;
     }
-    w.innerHTML = String(galeriFoto({ konteks: 'smv', ref: v.id, jenis: 'foto', judul: 'Foto usaha (opsional)', maks: 2, berkas: foto, boleh: true, ket: 'Maks 2 foto · otomatis dikecilkan ≤ 1 MB · tampil juga di Detail PM' }));
+    w.innerHTML = String(html`<div class="galeri-grid galeri-smv">${JENIS_FOTO_SMV.map(([j, judul, maks, ket]) => galeriFoto({ konteks: 'smv', ref: v.id, jenis: j, judul, maks,
+      berkas: foto.filter((b) => (b.jenis || 'foto') === j), boleh: true, ket }))}</div>`);
     muatGambarMini(w);
   }
   const muatFoto = async () => { try { const x = await api.smvFormulir(bnba_id, putaran); foto = x.foto || []; } catch {} gambarFoto(); };
-  pasangUnggah(m.el, { muatUlang: muatFoto, judulJenis: { foto: 'Foto Supermonev' } });
+  pasangUnggah(m.el, { muatUlang: muatFoto, judulJenis: { foto: 'Foto usaha (Supermonev)', foto_pm: 'Foto PM (Supermonev)', foto_kegiatan: 'Foto kegiatan Supermonev' } });
 
   const galat = (pesan) => { const g = m.body.querySelector('[data-galat]'); g.hidden = !pesan; g.innerHTML = pesan ? String(html`${raw(ikon('alert', 20))}<span>${pesan}</span>`) : ''; if (pesan) g.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
   const cekLangkah = (n) => {
@@ -340,6 +342,11 @@ export async function bukaFormSmv({ bnba_id, putaran, onSelesai }) {
   render();
 }
 
+export const JENIS_FOTO_SMV = [
+  ['foto_pm', 'Foto PM (opsional)', 1, '1 foto wajah/badan PM · dipakai di slide dokumentasi PPTX'],
+  ['foto', 'Foto usaha (opsional)', 2, 'Maks 2 foto tempat/barang usaha · otomatis dikecilkan ≤ 1 MB'],
+  ['foto_kegiatan', 'Foto kegiatan monitoring (opsional)', 2, 'Maks 2 foto petugas saat kunjungan Supermonev'],
+];
 /** Ringkasan isian (dipakai di langkah terakhir wizard, tampilan baca, dan verifikasi). */
 function ringkasan(f, v, foto = [], { sunting = false } = {}) {
   const h = v.hasil || perkiraan({ ...v, dasar: f.dasar ?? v.dasar_pendapatan });
@@ -363,7 +370,8 @@ function ringkasan(f, v, foto = [], { sunting = false } = {}) {
         ${v.ringkasan_kendala ? html`<p class="ringkas-kendala">${raw(ikon('sparkles', 16))} <span><b>Ringkasan:</b> ${v.ringkasan_kendala}</span></p>` : ''}
         ${(v.kategori_kendala || []).length ? html`<div class="chips" style="margin-top:8px">${v.kategori_kendala.map((k) => html`<span class="badge b-gold kecil">${k}</span>`)}</div>` : ''}</section>
     </div>
-    ${foto.length ? html`<div class="foto-grid" style="margin-top:16px">${foto.map((b) => html`<figure class="foto"><button type="button" class="foto-lihat" data-lihat="${b.id}" aria-label="Lihat ${b.nama}"><img alt="${b.nama}" data-gambar="${b.id}" loading="lazy"><span class="foto-muat"></span></button></figure>`)}</div>`
+    ${foto.length ? html`<div class="foto-grid" style="margin-top:16px">${foto.map((b) => html`<figure class="foto"><button type="button" class="foto-lihat" data-lihat="${b.id}" aria-label="Lihat ${b.nama}"><img alt="${b.nama}" data-gambar="${b.id}" loading="lazy"><span class="foto-muat"></span></button>
+      <figcaption>${(JENIS_FOTO_SMV.find(([j]) => j === (b.jenis || 'foto')) || [, 'Foto'])[1].replace(' (opsional)', '')}</figcaption></figure>`)}</div>`
       : sunting ? html`<p class="redup" style="margin-top:12px">${raw(ikon('camera', 16))} Belum ada foto (opsional).</p>` : ''}
     ${sunting ? html`<div class="info-card biru" style="margin-top:16px">${raw(ikon('info', 20, 'ik'))}<span>Periksa kembali isian di atas. Setelah diajukan, isian tidak dapat diubah kecuali dikembalikan oleh Kapokja Supermonev.</span></div>` : ''}`;
 }

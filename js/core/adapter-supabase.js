@@ -438,6 +438,10 @@ export const ajukanAster = (ids) => rpc('ajukan_aster', { p_ids: ids });
 export const verifikasiAster = (ids, setuju, catatan = null) => rpc('verifikasi_aster', { p_ids: ids, p_setuju: setuju, p_catatan: catatan });
 export const hapusAster = (ids) => rpc('hapus_aster', { p_ids: ids });
 export const imporAster = (rows, uji = true, opsi = {}) => rpc('impor_aster', { p_rows: rows, p_uji: uji, p_opsi: opsi });
+// v2.15.0: prelist Aster (jumlah target per batch & klaster)
+export const daftarPrelistAster = (f = {}) => rpc('daftar_prelist_aster', { p_filter: f });
+export const simpanPrelistAster = (batch, provinsi, rows) => rpc('simpan_prelist_aster', { p_batch: batch, p_provinsi: provinsi || '', p_rows: rows });
+export const hapusPrelistAster = (batch, provinsi = '') => rpc('hapus_prelist_aster', { p_batch: batch, p_provinsi: provinsi || '' });
 // Kepegawaian & OJT
 export const daftarPegawai = (f = {}) => rpc('daftar_pegawai', { p_filter: f });
 export const simpanPegawai = (d) => rpc('simpan_pegawai', { p_data: d });

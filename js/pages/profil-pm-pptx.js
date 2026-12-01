@@ -3,8 +3,7 @@
 import { angka, tanggal } from '../core/util.js';
 import { rupiah } from '../core/bnba.js';
 import { namaUnduhan } from '../core/komp.js';
-import { CONFIG } from '../config.js';
-import { susunProfil, HASIL_LABEL, HASIL_WARNA } from './_profil-data.js';
+import { susunProfil, HASIL_LABEL, HASIL_WARNA, fotoProfilDari, daftarFotoDok } from './_profil-data.js';
 
 const F = 'Calibri', GELAP = '0B3B2A', HIJAU = '17824A', EMAS = 'E7B416', JUDUL = '142033', REDUP = '66717E', GARIS = 'E3E8EE';
 const W = 13.333, ATAS = 1.3, BAWAH = 6.9;   // area isi slide (inci)
@@ -17,13 +16,14 @@ const baris = (teks, lebarInci, pt) => {
 
 /** opsi: { d, smv, dok, penuh, mode: 'internal'|'luar', cakupan: 'lengkap'|'smv', foto, progres } */
 export async function unduhProfilPptx({ d, smv, dok, penuh = null, mode = 'internal', cakupan = 'lengkap', foto = true, progres }) {
-  const { muatPptx, blobKeData, fotoData } = await import('./smv-ekspor.js');
+  const { muatPptx, muatLogo, pasangLogo, fotoPas, hiasSampul } = await import('./smv-ekspor.js');
   const Pptx = await muatPptx(); const p = new Pptx();
   const P = susunProfil({ d, smv, penuh, mode, cakupan });
   const b = P.b, smvSaja = cakupan === 'smv';
   p.layout = 'LAYOUT_WIDE'; p.author = 'SITASI TSKPO'; p.company = 'Direktorat RSTSKPO, Kementerian Sosial RI'; p.title = (smvSaja ? 'Supermonev PM — ' : 'Profil PM — ') + b.nama;
-  let logo = null;
-  try { if (CONFIG.LOGO) { const r = await fetch(CONFIG.LOGO); if (r.ok) logo = await blobKeData(await r.blob()); } } catch {}
+  const logo = await muatLogo();
+  // v2.15.0: foto profil PM pada sampul (kotak foto tidak dibuat bila PM belum punya foto)
+  const RASIO_FOTO = 1.95 / 2.05, fotoSampul = await (async () => { const id = fotoProfilDari(dok); return id ? fotoPas(id, RASIO_FOTO) : null; })();
   let noSlide = 0;
   const kepala = (sl, judul) => {
     noSlide++;
@@ -56,21 +56,22 @@ export async function unduhProfilPptx({ d, smv, dok, penuh = null, mode = 'inter
       { x, y, w, colW: [lw, vw], rowH: tinggi, fontFace: F, fontSize: pt, border: { type: 'solid', color: 'EEF1F4', pt: 1 }, valign: 'middle', margin: [2, 5, 2, 5], autoPage: false });
   };
   const kotakKv = (sl, x, y, w, h, jd, rows, o) => { kotak(sl, x, y, w, h, jd); tabelKv(sl, rows, x + 0.15, y + 0.45, w - 0.3, h - 0.6, o); };
-  const fotoDari = (kode) => {
-    const out = [];
-    for (const k of dok?.kategori || []) if (!kode || k.kode === kode) for (const f of (k.berkas || [])) if (/^image\//.test(f.mime || '') || !f.mime) out.push({ id: f.id, kat: k.label });
-    return out;
-  };
   const jmlLangkah = smvSaja ? 4 : 7;
 
   // ---------------------------------------------------------------- 1. sampul
   progres?.(1, jmlLangkah, 'Menyusun sampul…');
   let s = p.addSlide(); noSlide++; s.background = { color: GELAP };
-  s.addShape(p.ShapeType.ellipse, { x: 9.2, y: -1.6, w: 6, h: 6, fill: { color: HIJAU, transparency: 70 }, line: { color: HIJAU, width: 0 } });
-  s.addShape(p.ShapeType.ellipse, { x: -1.5, y: 4.8, w: 5, h: 5, fill: { color: EMAS, transparency: 82 }, line: { color: EMAS, width: 0 } });
-  if (logo) s.addImage({ data: logo.replace(/^data:/, ''), x: 0.7, y: 0.55, w: 0.9, h: 0.9, sizing: { type: 'contain', w: 0.9, h: 0.9 } });
-  s.addText(smvSaja ? 'SUPERMONEV · PROFIL PEMANTAUAN PM' : 'PROFIL PENERIMA MANFAAT · 1 ORANG 1 PROFIL', { x: 0.7, y: 1.75, w: 11.5, h: 0.4, fontFace: F, fontSize: 14, bold: true, color: 'F2C94C', charSpacing: 3, margin: 0 });
-  s.addText(potong(b.nama, 46), { x: 0.7, y: 2.2, w: 11.9, h: 1.0, fontFace: F, fontSize: b.nama.length > 30 ? 30 : 40, bold: true, color: 'FFFFFF', margin: 0, valign: 'middle' });
+  hiasSampul(p, s);   // dua lingkaran di kanan atas (sesuai contoh), tidak memotong kartu
+  pasangLogo(s, logo, 0.7, 0.55, 0.95);
+  // foto profil di kanan atas, di atas lingkaran hiasan (seperti contoh); teks di kiri dipersempit agar tidak tertimpa
+  const lebarTeks = fotoSampul ? 7.4 : 11.9;
+  if (fotoSampul) {
+    const fx = 8.5, fy = 0.85, fw = 1.95, fh = 2.05;
+    s.addShape(p.ShapeType.rect, { x: fx - 0.06, y: fy - 0.06, w: fw + 0.12, h: fh + 0.12, fill: { color: 'FFFFFF' }, line: { color: '2A9661', width: 1.25 } });
+    s.addImage({ data: fotoSampul.replace(/^data:/, ''), x: fx, y: fy, w: fw, h: fh, altText: 'Foto profil ' + b.nama });
+  }
+  s.addText(smvSaja ? 'SUPERMONEV · PROFIL PEMANTAUAN PM' : 'PROFIL PENERIMA MANFAAT · 1 ORANG 1 PROFIL', { x: 0.7, y: 1.75, w: lebarTeks, h: 0.4, fontFace: F, fontSize: 14, bold: true, color: 'F2C94C', charSpacing: 3, margin: 0 });
+  s.addText(potong(b.nama, fotoSampul ? 34 : 46), { x: 0.7, y: 2.2, w: lebarTeks, h: 1.0, fontFace: F, fontSize: b.nama.length > (fotoSampul ? 22 : 30) ? 30 : 40, bold: true, color: 'FFFFFF', margin: 0, valign: 'middle' });
   s.addText([{ text: `NIK ${P.nik}  ·  No. KK ${P.kk}`, options: { breakLine: true } }, { text: P.ket || '—' }],
     { x: 0.7, y: 3.25, w: 11.8, h: 0.9, fontFace: F, fontSize: 16, color: 'B9CFC3', valign: 'top', margin: 0 });
   const kartu = smvSaja
@@ -135,7 +136,7 @@ export async function unduhProfilPptx({ d, smv, dok, penuh = null, mode = 'inter
 
   // ---------------------------------------------------------------- foto dokumentasi
   progres?.(smvSaja ? 3 : 4, jmlLangkah, 'Dokumentasi…');
-  const daftarFoto = fotoDari(smvSaja ? 'supermonev' : null);
+  const daftarFoto = daftarFotoDok(dok, { hanyaSmv: smvSaja });
   if (!smvSaja || (foto && daftarFoto.length)) {
     s = p.addSlide(); kepala(s, smvSaja ? 'Foto Supermonev' : '5 · Dokumentasi Foto');
     if (!foto) s.addText('Foto tidak disertakan pada berkas ini.', { x: 0.6, y: 1.5, w: 12, h: 0.4, fontFace: F, fontSize: 13, italic: true, color: REDUP, margin: 0 });
@@ -145,7 +146,7 @@ export async function unduhProfilPptx({ d, smv, dok, penuh = null, mode = 'inter
       for (const f of daftarFoto.slice(0, 6)) {
         const col = i % 3, bar = Math.floor(i / 3), x = 0.5 + col * 4.15, y = 1.3 + bar * 2.8; i++;
         s.addShape(p.ShapeType.roundRect, { x, y, w: 3.95, h: 2.65, fill: { color: 'FFFFFF' }, line: { color: GARIS, width: 1 }, rectRadius: 0.08 });
-        try { const dt = await fotoData(f.id); if (dt) s.addImage({ data: dt.replace(/^data:/, ''), x: x + 0.1, y: y + 0.1, w: 3.75, h: 2.1, sizing: { type: 'cover', w: 3.75, h: 2.1 } }); } catch {}
+        const dt = await fotoPas(f.id, 3.75 / 2.1); if (dt) s.addImage({ data: dt.replace(/^data:/, ''), x: x + 0.1, y: y + 0.1, w: 3.75, h: 2.1 });
         s.addText(potong(f.kat, 44), { x: x + 0.1, y: y + 2.25, w: 3.75, h: 0.3, fontFace: F, fontSize: 10, bold: true, color: REDUP, margin: 0 });
       }
     }

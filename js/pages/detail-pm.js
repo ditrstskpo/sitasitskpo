@@ -140,16 +140,16 @@ export async function render(el, { sesi: s, param: nik }) {
           ${k.tanpa?.status === 'ditolak' ? html`<small style="color:var(--merah)">Pengajuan sebelumnya ditolak${k.tanpa.catatan ? ': ' + k.tanpa.catatan : ''}.</small>` : ''}</div>`);
         return '';
       };
-      w.innerHTML = String(html`<div class="info-card biru" style="margin-bottom:16px">${raw(ikon('camera', 20, 'ik'))}<span>Unggah foto langsung dari kamera atau galeri (maks 2 foto per kategori, otomatis dikecilkan ≤ 1 MB).
-          <b>Sebelum Usaha</b> diisi Pokja pengusul; <b>Saat Penyaluran</b> oleh Pokja pengusul atau Pokja TU; <b>Supermonev</b> oleh Pokja Supermonev (opsional).
+      w.innerHTML = String(html`<div class="info-card biru" style="margin-bottom:16px">${raw(ikon('camera', 20, 'ik'))}<span>Unggah foto langsung dari kamera atau galeri (otomatis dikecilkan ≤ 1 MB).
+          <b>Foto Profil PM</b> (1 foto, opsional) tampil di sampul berkas profil PM; bila kosong, sampul dibuat tanpa kotak foto. <b>Sebelum Usaha</b> diisi Pokja pengusul; <b>Saat Penyaluran</b> oleh Pokja pengusul atau Pokja TU; <b>Supermonev</b> oleh Pokja Supermonev (opsional).
           Status saat ini: <b>${st.status_cair === 'cair' ? 'sudah cair' : st.status_cair === 'belum_cair' ? 'SK terbit, belum cair' : 'dalam proses'}</b>.</span></div>
         <div class="galeri-grid">${st.kategori.map((k) => galeriFoto({ konteks: 'dok_pm', ref: b.id, jenis: k.kode, judul: k.label + (k.opsional ? ' (opsional)' : ''), maks: k.maks, berkas: k.berkas, boleh: k.boleh,
           wajib: !k.opsional && (k.kode === 'sebelum_usaha' || st.status_cair === 'cair'), tanpa: k.tanpa, aksiTanpa: tanpaBtn(k),
-          ket: k.boleh ? `Maks ${k.maks} foto · 1 MB per foto` : 'Hanya dapat dilihat' }))}</div>`);
+          ket: k.boleh ? (k.kode === 'foto_pm' ? '1 foto · tampil di sampul berkas profil PM' : `Maks ${k.maks} foto · 1 MB per foto`) : 'Hanya dapat dilihat' }))}</div>`);
       muatGambarMini(w);
     } catch (e) { w.innerHTML = String(kotakGalat(pesanGalat(e))); }
   }
-  pasangUnggah(el, { muatUlang: muatDok, judulJenis: { sebelum_usaha: 'Foto Sebelum Usaha', saat_penyaluran: 'Foto Saat Penyaluran', supermonev: 'Foto Supermonev' } });
+  pasangUnggah(el, { muatUlang: muatDok, judulJenis: { foto_pm: 'Foto Profil PM', sebelum_usaha: 'Foto Sebelum Usaha', saat_penyaluran: 'Foto Saat Penyaluran', supermonev: 'Foto Supermonev' } });
   el.addEventListener('click', async (e) => {
     const t = e.target.closest('[data-tab]'); if (t) { tab = t.dataset.tab; return gambar(); }
     const lm = e.target.closest('[data-lm-semua]'); if (lm) { const o = el.querySelector('[data-linimasa]'); const on = o.classList.toggle('semua'); lm.lastChild.textContent = on ? ' Ringkas' : ` Tampilkan semua`; return; }

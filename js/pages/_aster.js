@@ -1,9 +1,9 @@
-// Bagian bersama Data Aster & Input Aster: 26 kolom sesuai FORMAT ASTER.xlsx.
+// Bagian bersama Data Aster & Input Aster: 26 kolom sesuai FORMAT ASTER.xlsx + (v2.15.0) KLASTER & ASAL DATA (opsional).
 import { html, raw, tanggalJam } from '../core/util.js';
 import { ikon } from '../core/icons.js';
 import { api } from '../core/api.js';
 import { toast } from '../core/ui.js';
-import { PROVINSI, bukaFormulir } from './_t34.js';
+import { PROVINSI, KLASTER, bukaFormulir } from './_t34.js';
 
 // k = kolom data · x = judul kolom FORMAT ASTER.xlsx
 export const KOLOM_ASTER = [
@@ -16,7 +16,12 @@ export const KOLOM_ASTER = [
   { k: 'kecamatan', x: 'KECAMATAN RUMAH', alias: ['KECAMATAN'] }, { k: 'kelurahan', x: 'KELURAHAN RUMAH', alias: ['KELURAHAN'] },
   { k: 'alamat', x: 'ALAMAT RUMAH', alias: ['ALAMAT'] }, { k: 'dusun', x: 'DUSUN' }, { k: 'rt', x: 'RT' }, { k: 'rw', x: 'RW' },
   { k: 'latitude', x: 'LATITUDE' }, { k: 'longitude', x: 'LONGITUDE' }, { k: 'ragam_ppks', x: 'RAGAM PPKS' }, { k: 'jenis_ppks', x: 'JENIS PPKS' },
+  // v2.15.0 (opsional): bila kosong, KLASTER diambil dari JENIS PPKS dan ASAL DATA mengikuti pilihan di jendela impor
+  { k: 'klaster', x: 'KLASTER' }, { k: 'asal_data', x: 'ASAL DATA', alias: ['ASAL', 'SUMBER DATA'] },
 ];
+// asal data: temuan = data baru yang ditemui pendamping di lapangan (tidak ada di daftar kita) · prelist = target dari prelist yang sudah dijangkau
+export const ASAL_ASTER = [['temuan', 'Temuan baru di lapangan'], ['prelist', 'Dari prelist (sudah dijangkau)']];
+export const labelAsal = (v) => (v === 'prelist' ? 'Prelist' : 'Temuan baru');
 
 /** ISO → "YYYY-MM-DDTHH:mm" waktu Jakarta (untuk input datetime-local). */
 export function keWib(v) {
@@ -34,6 +39,9 @@ export const defsAster = () => [
     { k: 'no_kk_target', l: 'No. KK target survei', tipe: 'angka', maks: 16 },
     { k: 'nama_target', l: 'Nama target survei', wajib: true }, { k: 'kepala_keluarga', l: 'Kepala keluarga', tipe: 'pilih', opsi: ['Ya', 'Tidak'] },
     { k: 'ragam_ppks', l: 'Ragam PPKS', lebar: true, help: 'Pisahkan dengan koma, mis. Gelandangan, Pengemis, Pemulung' }, { k: 'jenis_ppks', l: 'Jenis PPKS (utama)', ph: 'mis. Pemulung' },
+    { k: 'klaster', l: 'Klaster', tipe: 'pilih', opsi: KLASTER, kosong: '— Otomatis dari Jenis PPKS —', help: 'Gelandangan, Pengemis, dan Pemulung dihitung terpisah.' },
+    { k: 'asal_data', l: 'Asal data', tipe: 'pilih', opsi: ASAL_ASTER, kosong: '— Pilih —', wajib: true,
+      help: 'Temuan baru = ditemui pendamping di lapangan, tidak ada di daftar. Prelist = target dari prelist pendamping yang sudah dijangkau.' },
   ] },
   { judul: 'Pensurvei (Pendamping Lapangan)', kolom: [
     { k: 'nama_pensurvei', l: 'Nama pensurvei' }, { k: 'nik_pensurvei', l: 'NIK pensurvei', tipe: 'angka', maks: 16 },
@@ -48,7 +56,7 @@ export const defsAster = () => [
 ];
 
 export function bukaFormAster({ lama = null, onSimpan }) {
-  const data = lama ? { ...lama, tgl_survei: keWib(lama.tgl_survei), ragam_ppks: (lama.ragam_ppks || []).join(', ') } : {};
+  const data = lama ? { ...lama, tgl_survei: keWib(lama.tgl_survei), ragam_ppks: (lama.ragam_ppks || []).join(', ') } : { asal_data: 'temuan' };
   return bukaFormulir({
     judul: lama ? `Ubah Data Aster · ${lama.nama_target}` : 'Tambah Data Aster', defs: defsAster(), data, label: lama ? 'Simpan perubahan' : 'Simpan sebagai draft',
     atas: lama?.catatan_verifikasi ? String(html`<div class="info-card emas" style="margin-bottom:16px">${raw(ikon('msg', 20, 'ik'))}<span><b>Catatan Kapokja Data:</b> ${lama.catatan_verifikasi}</span></div>`) : '',
@@ -63,6 +71,7 @@ export const barisUnduhAster = (a, i) => ({
   'SATKER PENSURVEI': a.satker_pensurvei, 'NO HP PENSURVEI': a.hp_pensurvei, 'TANGGAL DISURVEI': a.tgl_survei ? keWib(a.tgl_survei).replace('T', ' ') : '',
   'STATUS SURVEI': a.status_survei, 'PROVINSI RUMAH': a.provinsi, 'KABUPATEN/KOTA RUMAH': a.kabkota, 'KECAMATAN RUMAH': a.kecamatan, 'KELURAHAN RUMAH': a.kelurahan,
   'ALAMAT RUMAH': a.alamat, DUSUN: a.dusun, RT: a.rt, RW: a.rw, LATITUDE: a.latitude, LONGITUDE: a.longitude, 'RAGAM PPKS': (a.ragam_ppks || []).join(', '), 'JENIS PPKS': a.jenis_ppks,
+  KLASTER: a.klaster || '', 'ASAL DATA': a.asal_data === 'prelist' ? 'PRELIST' : 'TEMUAN BARU',
 });
 
 export const waktuSurvei = (v) => (v ? tanggalJam(v) : '—');

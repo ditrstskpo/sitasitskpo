@@ -3,8 +3,7 @@
 import { angka, tanggal } from '../core/util.js';
 import { rupiah } from '../core/bnba.js';
 import { namaUnduhan } from '../core/komp.js';
-import { CONFIG } from '../config.js';
-import { susunProfil, HASIL_LABEL, HASIL_WARNA } from './_profil-data.js';
+import { susunProfil, HASIL_LABEL, HASIL_WARNA, fotoProfilDari, daftarFotoDok } from './_profil-data.js';
 
 let janji;
 function muatPdfLib() {
@@ -21,7 +20,7 @@ const dataKeBytes = (url) => { const b64 = url.split(',')[1] || ''; const bin = 
 
 export async function unduhProfilPdf({ d, smv, dok, penuh = null, mode = 'internal', cakupan = 'lengkap', foto = true, progres }) {
   const L = await muatPdfLib();
-  const { blobKeData, fotoData } = await import('./smv-ekspor.js');
+  const { fotoData, muatLogo, fotoPas } = await import('./smv-ekspor.js');
   const P = susunProfil({ d, smv, penuh, mode, cakupan }), b = P.b, smvSaja = cakupan === 'smv';
   const doc = await L.PDFDocument.create();
   doc.setTitle((smvSaja ? 'Supermonev PM — ' : 'Profil PM — ') + b.nama); doc.setAuthor('SITASI TSKPO · Direktorat RSTSKPO Kemensos RI'); doc.setCreator('SITASI TSKPO');
@@ -32,8 +31,10 @@ export async function unduhProfilPdf({ d, smv, dok, penuh = null, mode = 'intern
   const rgb = (hex) => { const v = parseInt(String(hex).replace('#', ''), 16); return L.rgb(((v >> 16) & 255) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255); };
   const C = { gelap: rgb('0B3B2A'), hijau: rgb('17824A'), emas: rgb('E7B416'), judul: rgb('142033'), teks: rgb('2E3A48'), redup: rgb('66717E'), garis: rgb('E3E8EE'), latar: rgb('F4F7F5'), putih: rgb('FFFFFF'), hijauMuda: rgb('B9CFC3') };
   const PW = 595.28, PH = 841.89, M = 36, LB = PW - 2 * M;
-  let logo = null;
-  try { if (CONFIG.LOGO) { const r = await fetch(CONFIG.LOGO); if (r.ok) { const u = await blobKeData(await r.blob()); logo = /^data:image\/png/.test(u) ? await doc.embedPng(dataKeBytes(u)) : /^data:image\/jpe?g/.test(u) ? await doc.embedJpg(dataKeBytes(u)) : null; } } } catch {}
+  // v2.15.0: logo Kemensos + SITASI di kepala setiap halaman; foto profil PM pada blok identitas (bila ada)
+  const tanam = async (u) => { try { return !u ? null : /^data:image\/png/.test(u) ? await doc.embedPng(dataKeBytes(u)) : /^data:image\/jpe?g/.test(u) ? await doc.embedJpg(dataKeBytes(u)) : null; } catch { return null; } };
+  const L0 = await muatLogo(), logo = [await tanam(L0.kemensos?.data), await tanam(L0.sitasi?.data)].filter(Boolean);
+  const RASIO_FOTO = 80 / 96, idSampul = fotoProfilDari(dok), fotoSampul = idSampul ? await tanam(await fotoPas(idSampul, RASIO_FOTO)) : null;
 
   // ------------------------------------------------------------ mesin tata letak sederhana
   let hal, y;
@@ -59,9 +60,11 @@ export async function unduhProfilPdf({ d, smv, dok, penuh = null, mode = 'intern
     hal = doc.addPage([PW, PH]);
     hal.drawRectangle({ x: 0, y: PH - 58, width: PW, height: 58, color: C.gelap });
     hal.drawRectangle({ x: 0, y: PH - 61, width: PW, height: 3, color: C.emas });
-    if (logo) { const s = logo.scaleToFit(34, 34); hal.drawImage(logo, { x: M, y: PH - 46, width: s.width, height: s.height }); }
-    tulis(smvSaja ? 'SUPERMONEV · PROFIL PEMANTAUAN PM' : 'PROFIL PENERIMA MANFAAT', M + 44, PH - 26, { size: 8.5, font: fB, color: C.emas });
-    tulis('SITASI TSKPO · Direktorat RSTSKPO Kemensos RI', M + 44, PH - 40, { size: 8.5, color: C.hijauMuda });
+    let lx = M;
+    for (const lg of logo) { const s = lg.scaleToFit(40, 34); hal.drawImage(lg, { x: lx, y: PH - 46, width: s.width, height: s.height }); lx += s.width + 8; }
+    const tx = Math.max(M + 44, lx + 4);
+    tulis(smvSaja ? 'SUPERMONEV · PROFIL PEMANTAUAN PM' : 'PROFIL PENERIMA MANFAAT', tx, PH - 26, { size: 8.5, font: fB, color: C.emas });
+    tulis('SITASI TSKPO · Direktorat RSTSKPO Kemensos RI', tx, PH - 40, { size: 8.5, color: C.hijauMuda });
     tulis(b.nama, PW - M, PH - 26, { size: 10, font: fB, color: C.putih, kanan: true, maks: 230 });
     tulis('NIK ' + P.nik, PW - M, PH - 40, { size: 8.5, color: C.hijauMuda, kanan: true });
     y = PH - 82;
@@ -120,14 +123,19 @@ export async function unduhProfilPdf({ d, smv, dok, penuh = null, mode = 'intern
   // ------------------------------------------------------------ halaman 1: identitas
   progres?.(1, 4, 'Menyusun halaman identitas…');
   halamanBaru();
-  const hIdent = 112;
+  const hIdent = fotoSampul ? 120 : 112, mTeks = fotoSampul ? LB - 32 - 96 : LB - 32;
   hal.drawRectangle({ x: M, y: y - hIdent, width: LB, height: hIdent, color: C.gelap });
-  tulis(b.nama, M + 16, y - 30, { size: b.nama.length > 34 ? 16 : 20, font: fB, color: C.putih, maks: LB - 32 });
-  tulis(`NIK ${P.nik}   ·   No. KK ${P.kk}`, M + 16, y - 50, { size: 10, color: C.hijauMuda });
-  tulis(`${P.ket || '—'}   ·   Pokja ${P.pokja}`, M + 16, y - 66, { size: 10, color: C.hijauMuda, maks: LB - 32 });
-  tulis(P.lokasi || '—', M + 16, y - 82, { size: 10, color: C.hijauMuda, maks: LB - 32 });
+  if (fotoSampul) {   // kotak foto hanya dibuat bila PM punya foto profil
+    const fw = 80, fh = 96, fx = M + LB - 12 - fw, fy = y - 12 - fh;
+    hal.drawRectangle({ x: fx - 3, y: fy - 3, width: fw + 6, height: fh + 6, color: C.putih, borderColor: C.emas, borderWidth: 1 });
+    hal.drawImage(fotoSampul, { x: fx, y: fy, width: fw, height: fh });
+  }
+  tulis(b.nama, M + 16, y - 30, { size: b.nama.length > 34 ? 16 : 20, font: fB, color: C.putih, maks: mTeks });
+  tulis(`NIK ${P.nik}   ·   No. KK ${P.kk}`, M + 16, y - 50, { size: 10, color: C.hijauMuda, maks: mTeks });
+  tulis(`${P.ket || '—'}   ·   Pokja ${P.pokja}`, M + 16, y - 66, { size: 10, color: C.hijauMuda, maks: mTeks });
+  tulis(P.lokasi || '—', M + 16, y - 82, { size: 10, color: C.hijauMuda, maks: mTeks });
   tulis(`Dibuat ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })} · ${P.luar ? 'Untuk instansi luar (data pribadi disamarkan)' : 'Internal Direktorat (data lengkap)'}`,
-    M + 16, y - 100, { size: 8, font: fI, color: C.emas, maks: LB - 32 });
+    M + 16, y - 100, { size: 8, font: fI, color: C.emas, maks: mTeks });
   y -= hIdent + 10;
   const kartu = smvSaja
     ? [['Bantuan', P.status[2][1]], ['Hasil terakhir', P.ringkasSmv.hasilAkhir ? HASIL_LABEL[P.ringkasSmv.hasilAkhir] + ' (' + P.ringkasSmv.labelAkhir + ')' : 'Belum ada penilaian'],
@@ -165,8 +173,7 @@ export async function unduhProfilPdf({ d, smv, dok, penuh = null, mode = 'intern
 
   // ------------------------------------------------------------ dokumentasi foto
   progres?.(3, 4, 'Dokumentasi…');
-  const daftarFoto = [];
-  for (const k of dok?.kategori || []) if (!smvSaja || k.kode === 'supermonev') for (const f of (k.berkas || [])) if (/^image\//.test(f.mime || '') || !f.mime) daftarFoto.push({ id: f.id, kat: k.label });
+  const daftarFoto = daftarFotoDok(dok, { hanyaSmv: smvSaja });
   if (foto && daftarFoto.length) {
     const wf = (LB - 16) / 3, hf = wf * 0.68;
     judulBagian(smvSaja ? 'Foto Supermonev' : 'Dokumentasi Foto', hf + 22);

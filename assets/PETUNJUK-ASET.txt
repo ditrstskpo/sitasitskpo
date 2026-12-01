@@ -2,7 +2,9 @@ LETAKKAN BERKAS BERIKUT DI FOLDER INI (nama harus persis sama):
 
 1. logo-sitasi.png     -> logo SITASI TSKPO (PNG, latar transparan, PERSEGI, minimal 512x512 px, di bawah 300 KB)
                           Dipakai untuk: ikon tab browser, layar memuat, menu samping, halaman depan, halaman privasi/ketentuan.
-2. gedung-kemensos.jpg -> foto gedung Kementerian Sosial RI (lebar minimal 1200 px, ukuran di bawah 400 KB)
+2. logo-kemensos.png   -> logo Kementerian Sosial RI (sudah disertakan sejak v2.15.0). Tampil di samping logo SITASI
+                          pada berkas PowerPoint dan PDF (profil PM, laporan Supermonev).
+3. gedung-kemensos.jpg -> foto gedung Kementerian Sosial RI (lebar minimal 1200 px, ukuran di bawah 400 KB)
 
 Selama berkas belum ada, aplikasi menampilkan tanda "ST" dan kotak keterangan sebagai pengganti. Tidak ada yang rusak.
-Nama berkas dapat diubah di js/config.js (LOGO dan FOTO_GEDUNG).
+Nama berkas dapat diubah di js/config.js (LOGO, LOGO_KEMENSOS, dan FOTO_GEDUNG).

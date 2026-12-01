@@ -85,3 +85,24 @@ export function susunProfil({ d, smv, penuh = null, mode = 'internal', cakupan =
       : 'Dokumen internal Direktorat RSTSKPO — memuat data pribadi lengkap. Jangan disebarluaskan.',
   };
 }
+
+// v2.15.0 — foto profil untuk sampul: kategori "Foto Profil PM" (Dokumentasi PM); bila kosong, foto PM terbaru dari isian Supermonev.
+// Tidak ada keduanya → null (kotak foto pada sampul tidak dibuat).
+export function fotoProfilDari(dok) {
+  const kat = dok?.kategori || [];
+  const gambar = (b) => /^image\//.test(b.mime || '') || !b.mime;
+  const fp = (kat.find((k) => k.kode === 'foto_pm')?.berkas || []).filter(gambar);
+  if (fp.length) return fp[fp.length - 1].id;
+  const sv = (kat.find((k) => k.kode === 'supermonev')?.berkas || []).filter((b) => b.jenis === 'foto_pm' && gambar(b));
+  return sv.length ? sv[sv.length - 1].id : null;
+}
+// label foto di slide dokumentasi; foto isian Supermonev dibedakan jenisnya
+export const LABEL_FOTO_SMV = { foto_pm: 'Supermonev · Foto PM', foto: 'Supermonev · Foto usaha', foto_kegiatan: 'Supermonev · Foto kegiatan monitoring' };
+export function daftarFotoDok(dok, { hanyaSmv = false } = {}) {
+  const out = [];
+  for (const k of dok?.kategori || []) {
+    if (hanyaSmv && k.kode !== 'supermonev') continue;
+    for (const f of k.berkas || []) if (/^image\//.test(f.mime || '') || !f.mime) out.push({ id: f.id, kat: k.kode === 'supermonev' ? LABEL_FOTO_SMV[f.jenis] || k.label : k.label });
+  }
+  return out;
+}

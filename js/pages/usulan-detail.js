@@ -417,12 +417,12 @@ export async function render(el, { sesi: s, param: id, query }) {
     const g = async () => {
       const st = await api.statusDokPm(bid);
       m.body.innerHTML = String(html`<div class="galeri-grid">${st.kategori.map((k) => galeriFoto({ konteks: 'dok_pm', ref: bid, jenis: k.kode, judul: k.label + (k.opsional ? ' (opsional)' : ''),
-        maks: k.maks, berkas: k.berkas, boleh: k.boleh, tanpa: k.tanpa, wajib: !k.opsional && (k.kode === 'sebelum_usaha' || st.status_cair === 'cair'), ket: k.boleh ? 'Maks 2 foto · 1 MB per foto' : 'Hanya dapat dilihat' }))}</div>
+        maks: k.maks, berkas: k.berkas, boleh: k.boleh, tanpa: k.tanpa, wajib: !k.opsional && (k.kode === 'sebelum_usaha' || st.status_cair === 'cair'), ket: k.boleh ? (k.kode === 'foto_pm' ? '1 foto · tampil di sampul berkas profil PM' : `Maks ${k.maks} foto · 1 MB per foto`) : 'Hanya dapat dilihat' }))}</div>
         <p class="help" style="margin-top:12px">Pengajuan "tidak ada dokumentasi" dilakukan dari Detail PM (Master BNBA → klik PM → tab Dokumentasi).
           <a href="#/pm/${nik}" data-batal>Buka Detail PM</a></p>`);
       muatGambarMini(m.body);
     };
-    pasangUnggah(m.body, { muatUlang: async () => { await g(); if (tab === 'dok') gambar(); }, judulJenis: { sebelum_usaha: 'Foto Sebelum Usaha', saat_penyaluran: 'Foto Saat Penyaluran', supermonev: 'Foto Supermonev' } });
+    pasangUnggah(m.body, { muatUlang: async () => { await g(); if (tab === 'dok') gambar(); }, judulJenis: { foto_pm: 'Foto Profil PM', sebelum_usaha: 'Foto Sebelum Usaha', saat_penyaluran: 'Foto Saat Penyaluran', supermonev: 'Foto Supermonev' } });
     try { await g(); } catch (e) { m.body.innerHTML = String(kotakGalat(pesanGalat(e))); }
   }
   const segar = async () => { await muat(); hapusCache('usulan'); await gambar(); };

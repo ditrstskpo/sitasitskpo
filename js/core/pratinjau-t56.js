@@ -228,10 +228,12 @@ function siapkan() {
       dibuat_pada: lalu(Math.max(1, umur - 2)), diubah_pada: lalu(Math.max(0.5, umur - 3)) };
     D.supermonev.push(s);
     if (st !== 'draft' && i % 3 !== 1) {
-      for (let f = 0; f < (i % 2 ? 1 : 2); f++) {
-        D.berkas.push({ id: I.uid(), usulan_id: null, tahap: null, jenis: 'foto', nama: `supermonev_p${j.putaran}_${f + 1}.jpg`, ukuran: 310000, mime: 'image/jpeg', lokasi: 'drive_sa1',
+      // v2.15.0: foto usaha (lama: jenis 'foto'), foto PM, dan foto kegiatan monitoring
+      const jenisFoto = ['foto', ...(i % 2 ? [] : ['foto']), ...(i % 4 === 0 ? ['foto_pm'] : []), ...(i % 3 === 0 ? ['foto_kegiatan'] : [])];
+      jenisFoto.forEach((jf, f) => {
+        D.berkas.push({ id: I.uid(), usulan_id: null, tahap: null, jenis: jf, nama: `supermonev_${jf}_p${j.putaran}_${f + 1}.jpg`, ukuran: 310000, mime: 'image/jpeg', lokasi: 'drive_sa1',
           tautan: null, diunggah_oleh: pid, diunggah_nama: nama(pid), dibuat_pada: s.diajukan_pada || s.dibuat_pada, dihapus: false, konteks: 'smv', ref_id: s.id, pokja_id: b.pokja_id });
-      }
+      });
     }
   });
   // pengingat jatuh tempo yang sudah pernah dikirim (agar notifikasi tidak menumpuk saat pratinjau dibuka)
@@ -265,8 +267,8 @@ daftarKonteksP('smv', {
     const s = d().supermonev.find((x) => x.id === ref); if (!s) throw g('Isian Supermonev tidak ditemukan. Simpan draft lebih dulu.');
     if (!(I.isSA() || s.petugas_id === sayaId() || ditugaskan(s.bnba_id, s.putaran))) throw g('Foto Supermonev hanya dapat diunggah petugas yang ditugaskan.', '42501');
     if (!['draft', 'perlu_perbaikan'].includes(s.status)) throw g('Isian sudah diajukan; foto tidak dapat diubah.');
-    if (jenis !== 'foto') throw g('Jenis berkas Supermonev tidak dikenal.');
-    return { pokja: bnba(s.bnba_id)?.pokja_id, foto: true, maks: 2 };
+    if (!['foto', 'foto_pm', 'foto_kegiatan'].includes(jenis)) throw g('Jenis berkas Supermonev tidak dikenal.');
+    return { pokja: bnba(s.bnba_id)?.pokja_id, foto: true, maks: jenis === 'foto_pm' ? 1 : 2 };
   },
   terlihat(b) { const s = d().supermonev?.find((x) => x.id === b.ref_id); return !!s && smvTerlihat(s.bnba_id); },
   hapus(r) { const s = d().supermonev.find((x) => x.id === r.ref_id); return !!s && ['draft', 'perlu_perbaikan'].includes(s.status) && (I.isSA() || s.petugas_id === sayaId() || ditugaskan(s.bnba_id, s.putaran)); },
@@ -580,9 +582,23 @@ function pmStatus(f = {}) {
   }
   return out;
 }
+// v2.15.0: PM yang SUDAH DISALURKAN (dasar "Keberhasilan per Klaster") + status monitoring; 'tempo' = jadwal pertama belum tiba
+function pmSalur(f = {}) {
+  const pmax = new Map();
+  jadwal(hariIni()).forEach((j) => pmax.set(j.bnba_id, Math.max(pmax.get(j.bnba_id) || 0, j.putaran)));
+  const terakhir = new Map();
+  d().supermonev.filter((s) => s.status === 'terverifikasi').forEach((s) => terakhir.set(s.bnba_id, Math.max(terakhir.get(s.bnba_id) || 0, s.putaran)));
+  const jb = cfg().jenis_bantuan;
+  return d().bnba.filter((b) => b.status_verifikasi === 'terverifikasi' && statusCair(b.usulan_id) === 'cair' && jb.includes(b.jenis_bantuan)
+    && (!f.pokja || b.pokja_id === f.pokja) && (!f.provinsi || (b.dom_provinsi || b.ktp_provinsi) === f.provinsi))
+    .map((b) => { const pm = pmax.get(b.id), pl = terakhir.get(b.id);
+      return { bnba_id: b.id, klaster: b.klaster_ppks || 'Belum diisi', jenis: LABEL_JENIS[b.jenis_bantuan] || b.jenis_bantuan || 'Belum diisi', jk: b.jenis_kelamin || 'Belum diisi',
+        umur_ord: umurOrd(b.tgl_lahir), asal: b.ktp_provinsi || 'Belum diisi',
+        st: pl == null && pm == null ? 'tempo' : pl == null ? 'belum' : pm == null || pm - pl <= 1 ? 'lanjut' : 'berhenti' }; });
+}
 const kelompokSt = (rows, kunci, urut) => {
   const m = new Map();
-  rows.forEach((r) => { const k = kunci(r), x = m.get(k) || { label: k, n: 0, lanjut: 0, berhenti: 0, belum: 0, o: urut ? urut(r) : 0 }; x.n++; x[r.st]++; m.set(k, x); });
+  rows.forEach((r) => { const k = kunci(r), x = m.get(k) || { label: k, n: 0, lanjut: 0, berhenti: 0, belum: 0, tempo: 0, o: urut ? urut(r) : 0 }; x.n++; x[r.st]++; m.set(k, x); });
   return [...m.values()].sort((a, b) => (urut ? a.o - b.o : b.n - a.n || a.label.localeCompare(b.label, 'id'))).map(({ o, ...x }) => x);
 };
 export async function smvKlasterPm(f = {}) {
@@ -621,13 +637,15 @@ export async function smvKeberhasilan(f = {}) {
 }
 export async function smvRincianKlaster(klaster, f = {}) {
   await jeda(120); siapkan(); butuhPeg();
-  const s = pmStatus(f).filter((r) => r.klaster === klaster), ha = hasilAkhir();
-  const pm = s.map((r) => { const b = bnba(r.bnba_id), h = ha.get(r.bnba_id);
+  const s = pmSalur(f).filter((r) => r.klaster === klaster), ha = hasilAkhir();
+  const pm = s.map((r) => { const b = bnba(r.bnba_id), h = ha.get(r.bnba_id), u = d().usulan.find((x) => x.id === b.usulan_id);
     return { bnba_id: r.bnba_id, nama: b.nama, nik: b.nik, kabkota: b.dom_kabkota || b.ktp_kabkota || null, provinsi: b.dom_provinsi || b.ktp_provinsi || null, pokja: I.pokjaById(b.pokja_id)?.nama_pendek,
+      no_register: u?.no_register || null, no_sk: u?.no_sk || null,
       hasil: h?.hasil || null, st: r.st, putaran: h?.putaran ?? null, label_putaran: h ? labelPut(h.putaran) : null, tgl_kunjungan: h?.tgl_kunjungan || null }; })
     .sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
   const nh = (k) => pm.filter((x) => x.hasil === k).length;
-  return { klaster, total: s.length, status: { lanjut: s.filter((r) => r.st === 'lanjut').length, berhenti: s.filter((r) => r.st === 'berhenti').length, belum: s.filter((r) => r.st === 'belum').length },
+  return { klaster, dasar: 'disalurkan', total: s.length,
+    status: { lanjut: s.filter((r) => r.st === 'lanjut').length, berhenti: s.filter((r) => r.st === 'berhenti').length, belum: s.filter((r) => r.st === 'belum').length, tempo: s.filter((r) => r.st === 'tempo').length },
     hasil: { berhasil: nh('berhasil'), berhasil_catatan: nh('berhasil_catatan'), perlu_pendampingan: nh('perlu_pendampingan'), tidak_berhasil: nh('tidak_berhasil'), belum: pm.filter((x) => !x.hasil).length },
     pm,
     jenis_bantuan: kelompokSt(s, (r) => r.jenis), jenis_kelamin: kelompokSt(s, (r) => r.jk),
@@ -639,7 +657,10 @@ export async function smvEkspor(f = {}) {
   const rows = saringTerverifikasi(f).sort((a, b) => urut(a) - urut(b) || String(a.b.dom_kabkota || a.b.ktp_kabkota).localeCompare(String(b.b.dom_kabkota || b.b.ktp_kabkota)) || a.b.nama.localeCompare(b.b.nama) || a.s.putaran - b.s.putaran)
     .map(({ s, b }) => { const bl = d().belanja.find((x) => x.bnba_id === b.id);
       const bln = String(s.jatuh_tempo || s.tgl_kunjungan).slice(0, 7);
-      return { ...smvJson(s), ...pmJson(b), foto: d().berkas.filter((q) => q.konteks === 'smv' && q.ref_id === s.id && !q.dihapus).map((q) => q.id),
+      const fs = (j) => d().berkas.filter((q) => q.konteks === 'smv' && q.ref_id === s.id && !q.dihapus && q.jenis === j).map((q) => q.id);
+      const u = d().usulan.find((x) => x.id === b.usulan_id), fp = d().berkas.filter((q) => q.konteks === 'dok_pm' && q.ref_id === b.id && q.jenis === 'foto_pm' && !q.dihapus);
+      return { ...smvJson(s), ...pmJson(b), foto: fs('foto'), foto_pm: fs('foto_pm').reverse(), foto_kegiatan: fs('foto_kegiatan'), foto_profil: fp.length ? fp[fp.length - 1].id : null,
+        no_sk: u?.no_sk || null, judul_usulan: u?.judul || null,
         belanja: bl ? { status: bl.status, inventaris: I.salin(bl.inventaris), total_nilai: bl.total_nilai } : null, label_putaran: labelPut(s.putaran), bulan: bln,
         // semua minggu PM ini pada bulan yang sama (grafik per minggu di slide ke-3)
         jadwal_bulan: jadwal(tambahHari(hariIni(), 800), b.id).filter((j) => j.jatuh_tempo.slice(0, 7) === bln).map((j) => {
