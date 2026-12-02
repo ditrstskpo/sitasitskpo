@@ -29,7 +29,8 @@ export const CONFIG = {
 
   // Keluar otomatis bila tidak ada aktivitas selama sekian jam (bawaan 4).
   IDLE_JAM: 4,
-  VERSI: '2.15.0',
+  VERSI: '2.16.0',
+  // v2.16.0: Jadwal Pegawai diisi sendiri (otomatis atas nama akun); Kapokja, TU, Super Admin mengisi untuk pegawai lain
 
   // Berkas aset resmi dari Direktorat (letakkan di folder assets/)
   LOGO: 'assets/logo-sitasi.png',

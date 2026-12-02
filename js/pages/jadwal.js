@@ -38,7 +38,7 @@ export async function render(el, { query }) {
   const pokja = await pokjaCepat();
   el.innerHTML = String(html`
     ${judulHalaman({ pill: 'Kantor Pusat Dit. RSTSKPO', sorot: 'Jadwal Pegawai', sisa: 'Bulanan',
-      sub: 'Kisi jadwal Perjadin, Fullday, dan Fullboard. Klik kotak kosong untuk mengisi; pegawai dapat mengisi jadwalnya sendiri, Pokja TU dapat mengisi untuk semua pegawai. Perubahan tampil realtime.',
+      sub: 'Kisi jadwal Perjadin, Fullday, dan Fullboard. Klik kotak kosong untuk mengisi; setiap pegawai mengisi jadwalnya sendiri (otomatis atas nama akun yang login); Kapokja, Pokja TU, dan Super Admin dapat mengisi untuk pegawai lain. Perubahan tampil realtime.',
       aksi: '<div data-aksi style="display:flex;gap:10px;flex-wrap:wrap"></div>' })}
     <section class="card rv" style="margin-bottom:16px"><div class="jadwal-alat">
       <div class="bulan-nav"><button class="btn btn-icon" data-geser="-1" aria-label="Bulan sebelumnya">${raw(ikon('chevron-left', 18))}</button>
@@ -61,7 +61,7 @@ export async function render(el, { query }) {
 
   function gambar() {
     $('[data-judul-bulan]').textContent = `${NB[bl - 1]} ${th}`;
-    $('[data-aksi]').innerHTML = String(html`${data?.boleh_semua ? html`<button class="btn btn-ghost" data-libur>${raw(ikon('flag', 18))} Atur hari libur</button>` : ''}
+    $('[data-aksi]').innerHTML = String(html`${data?.boleh_libur ?? data?.boleh_semua ? html`<button class="btn btn-ghost" data-libur>${raw(ikon('flag', 18))} Atur hari libur</button>` : ''}
       <button class="btn btn-secondary" data-unduh>${raw(ikon('sheet', 18))} Unduh Excel</button>
       ${data?.boleh_semua || pegSaya() ? html`<button class="btn btn-primary" data-tambah>${raw(ikon('calendar-plus', 18))} Tambah Kegiatan</button>` : ''}`);
     if (!data) return;
@@ -112,17 +112,18 @@ export async function render(el, { query }) {
     const saya = pegSaya();
     bukaFormulir({
       judul: 'Tambah Kegiatan', ukuran: 'besar', label: 'Simpan jadwal',
-      data: { mulai: tanggal || hariIni(), selesai: tanggal || '', pegawai: pegawaiId ? [pegawaiId] : [] },
-      atas: !data.boleh_semua && saya ? String(html`<div class="info-card biru" style="margin-bottom:16px">${raw(ikon('info', 20, 'ik'))}<span>Jadwal diisi untuk <b>${saya.nama}</b> (akun Anda). Jadwal pegawai lain diisi oleh Pokja TU.</span></div>`) : '',
+      data: { mulai: tanggal || hariIni(), selesai: tanggal || '', pegawai: pegawaiId ? [pegawaiId] : saya ? [saya.id] : [] },
+      atas: !data.boleh_semua && saya ? String(html`<div class="info-card biru" style="margin-bottom:16px">${raw(ikon('info', 20, 'ik'))}<span>Jadwal otomatis atas nama <b>${saya.nama}</b> (akun Anda). Jadwal pegawai lain diisi oleh Kapokja, Pokja TU, atau Super Admin.</span></div>`)
+        : data.boleh_semua && !pilihan.length ? String(html`<div class="info-card kuning" style="margin-bottom:16px">${raw(ikon('info', 20, 'ik'))}<span>Daftar pegawai kantor pusat masih kosong. Isi dulu di menu <b>Kepegawaian &amp; OJT</b> (tombol "Sinkron dari akun" atau Impor Excel).</span></div>`) : '',
       defs: [{ kolom: [
         { k: 'kegiatan', l: 'Nama kegiatan', wajib: true, lebar: true, ph: 'mis. Supermonev Kab. Indramayu' },
         { k: 'jenis', l: 'Jenis penugasan', tipe: 'pilih', opsi: ['Perjadin', 'Fullday', 'Fullboard'], wajib: true }, { k: 'lokasi', l: 'Lokasi', ph: 'mis. Kab. Indramayu' },
         { k: 'mulai', l: 'Tanggal mulai', tipe: 'tanggal', wajib: true }, { k: 'selesai', l: 'Tanggal selesai', tipe: 'tanggal', help: 'Kosongkan bila satu hari' },
-        ...(pilihan ? [{ k: 'pegawai', l: 'Pegawai yang bertugas', tipe: 'multi', opsi: pilihan, wajib: true, lebar: true }] : []),
+        ...(pilihan ? [{ k: 'pegawai', l: 'Pegawai yang bertugas', tipe: 'multi', opsi: pilihan, wajib: true, lebar: true, help: saya ? 'Terisi otomatis atas nama Anda; centang pegawai lain bila mengisi untuk mereka (sesuai daftar Kepegawaian).' : 'Pilih pegawai sesuai daftar Kepegawaian.' }] : []),
         { k: 'keterangan', l: 'Keterangan', tipe: 'area', lebar: true, baris: 2 },
       ] }],
       simpan: async (o) => {
-        const r = await api.simpanJadwal({ ...o, pegawai: pilihan ? o.pegawai : [saya.id] });
+        const r = await api.simpanJadwal({ ...o, pegawai: pilihan ? o.pegawai : saya ? [saya.id] : [] });
         toast(`${angka(r.ditambah)} hari-pegawai tersimpan.`);
         if (r.konflik?.length) toast(`${r.konflik.length} tanggal dilewati karena sudah terisi: ` + r.konflik.slice(0, 4).map((k) => `${k.pegawai} ${k.tanggal.slice(8)} (${k.kegiatan})`).join(', ') + (r.konflik.length > 4 ? ', …' : ''), 'peringatan', 'Sebagian tanggal sudah terisi');
         await muat();

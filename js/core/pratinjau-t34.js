@@ -747,14 +747,15 @@ export async function hapusOjt(id) {
 // =====================================================================================
 // JADWAL PEGAWAI
 // =====================================================================================
-const bolehJadwal = (pid) => I.isSA() || I.diPokja('TU') || d().pegawai.some((p) => p.id === pid && p.pengguna_id === sayaId());
+const bolehSemuaJadwal = () => I.isSA() || I.diPokja('TU') || I.pokjaEf().some((e) => e.jabatan === 'kapokja');
+const bolehJadwal = (pid) => bolehSemuaJadwal() || d().pegawai.some((p) => p.id === pid && p.pengguna_id === sayaId());
 const pendengarJadwal = new Set();
 const kabarJadwal = () => pendengarJadwal.forEach((f) => { try { f(); } catch {} });
 export async function jadwalBulan(tahun, bulan) {
   await jeda(); siapkan(); butuhPeg();
   const awal = `${tahun}-${String(bulan).padStart(2, '0')}-01`, akhirD = new Date(Date.UTC(tahun, bulan, 0)).getUTCDate(), akhir = `${tahun}-${String(bulan).padStart(2, '0')}-${akhirD}`;
   const jd = d().jadwal.filter((j) => j.tanggal >= awal && j.tanggal <= akhir);
-  return { awal, akhir, boleh_semua: I.isSA() || I.diPokja('TU'),
+  return { awal, akhir, boleh_semua: bolehSemuaJadwal(), boleh_libur: I.isSA() || I.diPokja('TU'),
     pegawai: d().pegawai.filter((p) => p.jenis === 'pusat' && (p.status === 'Aktif' || jd.some((j) => j.pegawai_id === p.id))).sort((a, b) => a.urutan - b.urutan || a.nama.localeCompare(b.nama)).map(pegJson),
     jadwal: I.salin(jd), libur: (d().libur34 || []).filter((x) => x.tanggal >= awal && x.tanggal <= akhir),
     libur_semua: I.isSA() || I.diPokja('TU') ? I.salin(d().libur34 || []) : null };
@@ -766,11 +767,11 @@ export async function simpanJadwal(x) {
   const m = tgl(x.mulai), s = tgl(x.selesai) || m;
   if (!m) throw g('Tanggal mulai wajib diisi.'); if (s < m) throw g('Tanggal selesai tidak boleh sebelum tanggal mulai.');
   if ((new Date(s) - new Date(m)) / 864e5 > 62) throw g('Rentang kegiatan maksimal 2 bulan per input.');
-  if (!(x.pegawai || []).length) throw g('Pilih minimal satu pegawai.');
+  if (!(x.pegawai || []).length) { const sy = d().pegawai.find((p) => p.jenis === 'pusat' && p.pengguna_id === sayaId()); if (!sy) throw g('Akun Anda belum tercatat sebagai pegawai kantor pusat. Hubungi Pokja Kepegawaian.'); x = { ...x, pegawai: [sy.id] }; }
   const grup = I.uid(), konflik = []; let n = 0;
   for (const pid of x.pegawai) {
     const p = d().pegawai.find((y) => y.id === pid); if (!p) continue;
-    if (!bolehJadwal(pid)) throw g(`Anda hanya dapat mengisi jadwal Anda sendiri (${p.nama} bukan akun Anda). Jadwal pegawai lain diisi Pokja TU.`, '42501');
+    if (!bolehJadwal(pid)) throw g(`Anda hanya dapat mengisi jadwal Anda sendiri (${p.nama} bukan akun Anda). Jadwal pegawai lain diisi Kapokja, Pokja TU, atau Super Admin.`, '42501');
     for (let t = new Date(m + 'T00:00:00Z'); t <= new Date(s + 'T00:00:00Z'); t = new Date(t.getTime() + 864e5)) {
       const tg = t.toISOString().slice(0, 10), ada = d().jadwal.find((j) => j.pegawai_id === pid && j.tanggal === tg);
       if (ada) { konflik.push({ pegawai: p.nama, tanggal: tg, kegiatan: ada.kegiatan }); continue; }
@@ -785,7 +786,7 @@ export async function ubahJadwal(id, x, grup = true) {
   const j = d().jadwal.find((y) => y.id === id); if (!j) throw g('Jadwal tidak ditemukan.');
   if (!teks(x.kegiatan)) throw g('Nama kegiatan wajib diisi.');
   const kena = d().jadwal.filter((y) => y.id === id || (grup && y.grup === j.grup));
-  if (kena.some((y) => !bolehJadwal(y.pegawai_id))) throw g('Ada jadwal pegawai lain dalam kegiatan ini; hanya Pokja TU yang dapat mengubahnya.', '42501');
+  if (kena.some((y) => !bolehJadwal(y.pegawai_id))) throw g('Ada jadwal pegawai lain dalam kegiatan ini; hanya Kapokja, Pokja TU, atau Super Admin yang dapat mengubahnya.', '42501');
   const jenis = pilih(x.jenis, ['Perjadin', 'Fullday', 'Fullboard'], 'jenis penugasan');
   kena.forEach((y) => Object.assign(y, { kegiatan: teks(x.kegiatan), jenis: jenis || y.jenis, lokasi: teks(x.lokasi), keterangan: teks(x.keterangan) }));
   I.simpan(); kabarJadwal(); return kena.length;
