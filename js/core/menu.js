@@ -71,6 +71,7 @@ export const MODUL = {
 
   // ---- Pengaturan (Super Admin) dan pengumuman (Super Admin + TU)
   pengguna: { label: 'Pengguna & Hak Akses', ikon: 'user-cog', rute: '/pengaturan/pengguna', judul: ['Pengguna', '& Hak Akses'] },
+  pendaftaran: { label: 'Permintaan Pendaftaran', pendek: 'Pendaftaran', ikon: 'user-plus', rute: '/pengaturan/pendaftaran', judul: ['Permintaan', 'Pendaftaran'] },
   pokja: { label: 'Pokja & Keanggotaan', ikon: 'network', rute: '/pengaturan/pokja', judul: ['Pokja', '& Keanggotaan'] },
   pengumuman: { label: 'Kelola Pengumuman', ikon: 'megaphone', rute: '/pengaturan/pengumuman', judul: ['Kelola Pengumuman', 'Direktorat'] },
   notif: { label: 'Notifikasi WA & Email', ikon: 'send', rute: '/pengaturan/notifikasi', judul: ['Notifikasi', 'WhatsApp & Email'] },
@@ -119,7 +120,7 @@ export function grupMenu(s) {
     grup.push({ judul: 'Data, Dokumen & Koordinasi', item: ['inputLks', 'inputAster', 'sdm', 'renja', 'dokPokja', 'hukum', 'tugas'].map((k) => MODUL[k]) });
     grup.push({ judul: 'Supermonev', item: ['supermonev', 'penugasan', 'verifBelanja'].map((k) => MODUL[k]) });
   }
-  if (P.isSuperAdmin(s)) grup.push({ judul: 'Pengaturan', item: ['pengguna', 'pokja', 'pengumuman', 'notif', 'migrasi', 'log', 'penyimpanan', 'keamanan', 'cadangan'].map((k) => MODUL[k]) });
+  if (P.isSuperAdmin(s)) grup.push({ judul: 'Pengaturan', item: ['pengguna', 'pendaftaran', 'pokja', 'pengumuman', 'notif', 'migrasi', 'log', 'penyimpanan', 'keamanan', 'cadangan'].map((k) => MODUL[k]) });
   grup.push({ judul: 'Bantuan', item: [MODUL.bantuan] });
   return grup;
 }

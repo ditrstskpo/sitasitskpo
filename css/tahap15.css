@@ -87,3 +87,22 @@
 .rk-tabel th, .rk-tabel td { padding-left: 12px; padding-right: 12px; }
 .rk-aksi { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
 .rk-aksi .btn { justify-content: center; }
+.nip{white-space:nowrap;font-size:12.5px;letter-spacing:.2px}
+
+/* ---- v2.17.0: pegawai yang sedang online (Pesan & Komunikasi) ---- */
+.cp-online { padding: 10px 14px 12px; border-bottom: 1px solid var(--garis-halus); display: grid; gap: 8px; }
+.on-judul { display: flex; align-items: center; gap: 8px; font-size: .8125rem; font-weight: 700; color: var(--judul, #1B2A3A); }
+.on-judul small { margin-left: auto; font-weight: 500; color: var(--redup, #66717E); font-size: .75rem; }
+.on-judul.sepi { font-weight: 500; color: var(--redup, #66717E); }
+.on-titik { width: 9px; height: 9px; border-radius: 50%; background: #17B26A; box-shadow: 0 0 0 3px rgba(23,178,106,.2); flex: none; }
+.on-titik.mati { background: #98A2B3; box-shadow: none; }
+.on-daftar { display: grid; gap: 4px; max-height: 172px; overflow-y: auto; padding-right: 2px; scrollbar-width: thin; }
+.on-chip { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 10px; align-items: center; width: 100%; padding: 5px 10px 5px 6px; border: 1px solid var(--garis-halus, #E6EAEE); border-radius: 12px; background: #fff; text-align: left; cursor: pointer; transition: background .12s, border-color .12s; }
+.on-chip:hover, .on-chip:focus-visible { background: var(--hijau-latar); border-color: var(--hijau, #17824A); }
+.on-chip .av { position: relative; width: 34px; height: 34px; font-size: .75rem; font-weight: 700; border-radius: 50%; display: grid; place-items: center; background: var(--hijau-latar, #E8F5EE); color: var(--hijau, #17824A); }
+.on-chip .on-nm { display: grid; min-width: 0; line-height: 1.2; }
+.on-chip .on-nm b, .on-chip .on-nm small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.on-chip .on-nm b { font-size: .8125rem; }
+.on-chip .on-nm small { font-size: .6875rem; color: var(--redup, #66717E); }
+.on-dot { position: absolute; right: -1px; bottom: -1px; width: 11px; height: 11px; border-radius: 50%; background: #17B26A; border: 2px solid #fff; }
+.cp-item .av { position: relative; }

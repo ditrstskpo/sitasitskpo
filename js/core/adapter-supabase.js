@@ -548,3 +548,11 @@ export const cadanganDaftar = () => rpc('cadangan_daftar');
 export const cadanganTabel = (tabel, offset = 0, batas = 1000) => rpc('cadangan_tabel', { p_tabel: tabel, p_offset: offset, p_batas: batas });
 export const catatCadangan = (ringkasan) => rpc('catat_cadangan', { p_ringkasan: ringkasan });
 export const pulihkanTabel = (tabel, baris, uji = true, peta = {}) => rpc('pulihkan_tabel', { p_tabel: tabel, p_baris: baris, p_uji: !!uji, p_peta: peta || {} });
+
+// v2.17.0: kehadiran (online) dan pendaftaran mandiri
+export const denyutKehadiran = () => rpc('denyut_kehadiran');
+export const akhiriKehadiran = () => rpc('akhiri_kehadiran');
+export const daftarOnline = () => rpc('daftar_online');
+export const ajukanPendaftaran = (data) => rpc('ajukan_pendaftaran', { p_data: data });
+export const daftarPendaftaran = (status = 'menunggu') => rpc('daftar_pendaftaran', { p_status: status });
+export const prosesPendaftaran = (id, aksi, data = {}) => rpc('proses_pendaftaran', { p_id: id, p_aksi: aksi, p_data: data });

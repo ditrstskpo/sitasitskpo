@@ -48,7 +48,7 @@ export async function render(el) {
           <small class="redup em-info" data-em-info>${LEWAT_WA ? 'Tulis email Kemensos Anda (@kemensos.go.id / @kemsos.go.id). Kode masuk dikirim ke nomor WhatsApp yang terdaftar untuk email itu.' : 'Kode dikirim ke email Kemensos Anda (@kemensos.go.id / @kemsos.go.id). Hanya email yang sudah didaftarkan Super Admin yang dapat masuk.'}</small>
         </form>
         <div class="info-card biru" style="text-align:left;margin-top:8px;width:100%">${raw(ikon('shield', 20))}
-          <span>Hanya email yang terdaftar di daftar izin (allowlist) yang dapat masuk. Setiap login tercatat di log aktivitas.</span></div>
+          <span>Hanya email yang terdaftar di daftar izin (allowlist) yang dapat masuk. Setiap login tercatat di log aktivitas. Belum terdaftar? <a href="#/daftar"><b>Ajukan pendaftaran</b></a> (disetujui Super Admin).</span></div>
       </div>
     </div>
     <p class="pub-kaki">© ${new Date().getFullYear()} Direktorat Rehabilitasi Sosial Tuna Sosial dan Korban Perdagangan Orang, Kementerian Sosial RI</p>

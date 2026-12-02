@@ -6,10 +6,9 @@ import { api } from '../core/api.js';
 import { swr } from '../core/store.js';
 import { judulHalaman, kosong, kotakGalat, skelTabel, pesanGalat, chipPokja } from '../core/ui.js';
 import { tabs } from '../core/komp.js';
-import { kolom3d, batang, tabelGrafik } from '../core/grafik.js';
 import { gambarPeta } from '../core/peta.js';
 import { pasangEfek, segarkanEfek } from '../core/efek.js';
-import { tabel, kepalaPita, kartuGrafik, tglPendek } from './_t34.js';
+import { tabel, kepalaPita, tglPendek } from './_t34.js';
 import * as P from '../core/peran.js';
 
 export async function render(el, { sesi: s, query }) {
@@ -22,10 +21,9 @@ export async function render(el, { sesi: s, query }) {
       aksi: kelola ? String(html`<a class="btn btn-primary" href="#/kelola-kepegawaian">${raw(ikon('user-cog', 18))} Kelola Kepegawaian & OJT</a>`) : '' })}
     <div data-kpi><div class="kpi-row">${[1, 2, 3, 4].map(() => html`<div class="skel" style="height:148px;border-radius:20px"></div>`)}</div></div>
     </div>
-    <div class="grid grid-2" style="margin-bottom:24px"><div data-g="pokja"></div>
-      <section class="band rv" style="padding:24px"><div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+    <section class="band rv" style="padding:24px;margin-bottom:24px" data-bagian-peta hidden><div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
         ${kepalaPita({ pill: 'PPPK Pendamping Lapangan', sorot: 'Sebaran Pendamping', sub: 'Jumlah PPPK Pendamping Lapangan aktif per provinsi.' })}
-        <div class="peta-wadah" data-peta><div class="skel" style="height:240px;opacity:.2;border-radius:20px"></div></div></section></div>
+        <div class="peta-wadah" data-peta><div class="skel" style="height:240px;opacity:.2;border-radius:20px"></div></div></section>
     <div data-tabs class="rv"></div>
     <section class="card filter-card rv" style="margin-bottom:16px" data-cari-kartu><label class="input-ikon">${raw(ikon('search', 18))}<input class="input" data-q placeholder="Cari nama, NIP, atau jabatan" aria-label="Cari pegawai"></label></section>
     <section class="card table-card rv" data-isi>${skelTabel(8, 6)}</section>`);
@@ -39,8 +37,6 @@ export async function render(el, { sesi: s, query }) {
       <div class="kpi gold" data-tilt><span class="kpi-badge">${raw(ikon('map-pin', 22))}</span><span class="kpi-label">PPPK Pendamping Lapangan</span><span class="kpi-num"><span data-hitung="${r.pendamping}">0</span><small>orang</small></span><span class="kpi-note">${angka(r.pendamping_per_provinsi.length)} provinsi</span></div>
       <div class="kpi violet" data-tilt><span class="kpi-badge">${raw(ikon('graduation', 22))}</span><span class="kpi-label">OJT Bulan Ini</span><span class="kpi-num"><span data-hitung="${r.ojt_bulan_ini}">0</span><small>kegiatan</small></span><span class="kpi-note">rencana / berlangsung / selesai</span></div>
       <div class="kpi sky" data-tilt><span class="kpi-badge">${raw(ikon('users', 22))}</span><span class="kpi-label">Peserta OJT Bulan Ini</span><span class="kpi-num"><span data-hitung="${r.ojt_peserta_bulan_ini}">0</span><small>orang</small></span><span class="kpi-note">pegawai & peserta luar</span></div></div>`);
-    el.querySelector('[data-g="pokja"]').innerHTML = String(kartuGrafik('Pegawai Pusat per Pokja', 'Warna mengikuti identitas Pokja',
-      html`${kolom3d(r.per_pokja.map((x) => ({ ...x, _warna: x.warna || '#5B6B7F' })), { tinggi: 200, satuan: 'orang' })}${tabelGrafik(r.per_pokja, [['label', 'Pokja'], ['n', 'Pegawai', angka]])}`));
     gambarPeta($('[data-peta]'), { data: r.pendamping_per_provinsi, label: 'Pendamping', gelap: true }).then(() => segarkanEfek(el));
     segarkanEfek(el);
   }).catch(() => {});
@@ -50,8 +46,8 @@ export async function render(el, { sesi: s, query }) {
     const pusat = tab === 'pusat';
     $('[data-isi]').innerHTML = String(html`<div class="card-head" style="padding:20px 20px 8px"><h2 class="card-title">${pusat ? 'Pegawai Kantor Pusat' : 'PPPK Pendamping Lapangan'}</h2><span class="badge b-proc">${angka(d.total)} orang</span></div>
       ${tabel(d.baris, pusat ? [
-        ['Nama', (p) => html`<div class="sel-utama"><b>${p.nama}${p.milik_saya ? html` <span class="badge b-ok kecil">Anda</span>` : ''}</b><small class="mono">${p.nip || ''}</small></div>`],
-        ['Jabatan', (p) => html`<div class="sel-utama">${p.jabatan || '—'}<small>${p.golongan || ''}</small></div>`],
+        ['Nama', (p) => html`<b>${p.nama}${p.milik_saya ? html` <span class="badge b-ok kecil">Anda</span>` : ''}</b>`],
+        ['NIP', (p) => html`<span class="mono nip">${p.nip || '—'}</span>`], ['Golongan', (p) => p.golongan || '—'], ['Jabatan', (p) => p.jabatan || '—'],
         ['Pokja', (p) => (p.pokja_nama ? chipPokja({ nama_pendek: p.pokja_nama, warna: p.warna, warna_tint: p.warna_tint, warna_teks: p.warna_teks }) : '—')],
         ['Kontak', (p) => html`<div class="sel-utama">${p.no_hp || '—'}<small>${p.email || ''}</small></div>`],
         ['Status', (p) => html`<span class="badge ${p.status === 'Aktif' ? 'b-ok' : 'b-lock'} kecil">${p.status}</span>`],
@@ -76,6 +72,7 @@ export async function render(el, { sesi: s, query }) {
   };
   async function muat() {
     $('[data-cari-kartu]').hidden = tab === 'ojt';
+    $('[data-bagian-peta]').hidden = tab !== 'pendamping'; if (tab === 'pendamping') segarkanEfek(el);
     try {
       if (tab === 'ojt') await swr('peg:ojt', () => api.daftarOjt({}), gOjt, { ttl: 30_000 });
       else await swr('peg:' + tab + ':' + q, () => api.daftarPegawai({ jenis: tab, status: 'Aktif', q, per: 500 }), gPegawai, { ttl: 30_000 });

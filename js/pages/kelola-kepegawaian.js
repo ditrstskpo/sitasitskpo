@@ -82,8 +82,8 @@ export async function render(el, { sesi: s }) {
     if (!d.baris.length) { $('[data-isi]').innerHTML = String(kosong({ ikonNama: 'pegawai', judul: 'Belum ada data', teks: 'Tambah satu per satu, impor Excel, atau sinkron dari akun SITASI.' })); return; }
     $('[data-isi]').innerHTML = String(html`<div class="card-head" style="padding:20px 20px 8px"><h2 class="card-title">${tab === 'pusat' ? 'Pegawai Kantor Pusat' : 'PPPK Pendamping Lapangan'}</h2><span class="badge b-proc">${angka(d.total)} orang</span></div>
       ${tabel(d.baris, [
-        ['Nama', (p) => html`<div class="sel-utama"><b>${p.nama}</b><small class="mono">${p.nip || ''}</small></div>`],
-        ['Jabatan', (p) => html`<div class="sel-utama">${p.jabatan || '—'}<small>${p.golongan || ''}</small></div>`],
+        ['Nama', (p) => html`<b>${p.nama}</b>`],
+        ['NIP', (p) => html`<span class="mono nip">${p.nip || '—'}</span>`], ['Golongan', (p) => p.golongan || '—'], ['Jabatan', (p) => p.jabatan || '—'],
         tab === 'pusat' ? ['Pokja', (p) => (p.pokja_nama ? chipPokja({ nama_pendek: p.pokja_nama, warna: p.warna, warna_tint: p.warna_tint, warna_teks: p.warna_teks }) : '—')]
           : ['Wilayah', (p) => html`<div class="sel-utama">${p.kabkota || '—'}<small>${p.provinsi || ''}</small></div>`],
         ['Akun SITASI', (p) => (p.akun_email ? html`<span class="badge b-ok kecil">${raw(ikon('link', 14))} Tertaut</span>` : html`<span class="badge b-draft kecil">Belum</span>`)],

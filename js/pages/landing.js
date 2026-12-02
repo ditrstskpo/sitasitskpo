@@ -95,6 +95,7 @@ export async function render(el) {
         </nav>
         <div class="lp-nav-aksi">
           <button type="button" class="btn btn-ghost btn-sm" data-bantuan>${raw(ikon('help', 18))} Bantuan</button>
+          <a class="btn btn-secondary btn-sm" href="#/daftar" data-daftar>${raw(ikon('user-plus', 18))} Daftar</a>
           <a class="btn btn-primary btn-sm" href="#/masuk">Masuk ${raw(ikon('arrow-right', 18, 'arah'))}</a>
         </div>
       </div>
@@ -114,6 +115,7 @@ export async function render(el) {
             <a class="btn btn-secondary btn-lg btn-kemensos" href="#/masuk?cara=kemensos" data-masuk-kemensos>${raw(ikon('mail', 20))} Masuk dengan Akun Kemensos</a>
           </div>
           <p class="lp-catatan">${raw(ikon('lock', 18))} Akses internal terbatas — hanya untuk pegawai dan petugas yang terdaftar di Direktorat.</p>
+          <p class="lp-catatan">${raw(ikon('user-plus', 18))} Belum punya akun? <a href="#/daftar"><b>Daftar di sini</b></a>. Akun aktif setelah disetujui Super Admin.</p>
         </div>
         <div class="lp-foto rv" style="--tunda:120ms">
           <div class="lp-foto-halo"></div>

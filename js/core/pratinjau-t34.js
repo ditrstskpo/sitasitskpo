@@ -1,6 +1,7 @@
 // MODE PRATINJAU — Tahap 3 & 4 (v2.3.0). Meniru fungsi SQL SETUP_SUPABASE_TAHAP34 agar halaman bisa dicoba
 // tanpa server. Data contoh FIKTIF, tersimpan di sessionStorage browser bersama data pratinjau lainnya.
 import { _dalam as I } from './adapter-pratinjau.js';
+import { onlinePratinjau } from './pratinjau-t18.js';
 
 const KLASTER = ['BWBLP Umum', 'BWBLP Eks Napiter', 'Gelandangan', 'Pengemis', 'Pemulung', 'KPO', 'PMIB', 'Eks WTS', 'KTK'];
 const PROV = { 'Aceh': '11', 'Sumatera Utara': '12', 'Sumatera Barat': '13', 'Riau': '14', 'Jambi': '15', 'Sumatera Selatan': '16', 'Bengkulu': '17',
@@ -1199,7 +1200,7 @@ export async function kontakPesan(q = '') {
   await jeda(); siapkan(); butuhPeg();
   q = String(q).toLowerCase();
   return d().pengguna.filter((u) => u.aktif && u.jenis_akses === 'pegawai' && u.id !== sayaId() && (!q || u.nama.toLowerCase().includes(q))).slice(0, 40)
-    .map((u) => ({ id: u.id, nama: u.nama, pokja: d().pengguna_pokja.filter((pp) => pp.pengguna_id === u.id).map((pp) => I.pokjaById(pp.pokja_id).nama_pendek).join(', ') }));
+    .map((u) => ({ id: u.id, nama: u.nama, online: onlinePratinjau(u.id), pokja: d().pengguna_pokja.filter((pp) => pp.pengguna_id === u.id).map((pp) => I.pokjaById(pp.pokja_id).nama_pendek).join(', ') }));
 }
 
 // =====================================================================================

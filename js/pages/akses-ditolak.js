@@ -39,6 +39,7 @@ export async function render(el) {
           </ol>
         </div>
         <div style="width:100%;border-top:1px solid var(--garis);margin-top:22px;padding-top:22px;display:grid;gap:10px">
+          ${nonaktif ? '' : html`<a class="btn btn-secondary btn-lg btn-block" href="#/daftar?email=${encodeURIComponent(info.email || '')}">${raw(ikon('user-plus', 20))} Ajukan Pendaftaran Akun</a>`}
           <a class="btn btn-primary btn-lg btn-block" href="#/masuk">${raw(ikon('arrow-left', 20))} Kembali ke Halaman Masuk</a>
           <div style="display:flex;gap:6px 18px;justify-content:center;flex-wrap:wrap">
             <button type="button" class="tautan-btn" data-helpdesk>${raw(ikon('phone', 18))} Hubungi Helpdesk TU RSTSKPO</button>

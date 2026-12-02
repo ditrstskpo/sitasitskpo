@@ -13,6 +13,7 @@ import * as P from './core/peran.js';
 import { pergi } from './core/nav.js';
 import { pantauJaringan, preconnect } from './core/jaringan.js';
 import { mulaiPantauIdle } from './core/sesi-idle.js';
+import { mulaiKehadiran } from './core/kehadiran.js';
 import { mulaiGeserAtas } from './core/geser-atas.js';
 import { mulaiPaskan } from './core/paskan.js';
 import { CONFIG } from './config.js';
@@ -22,12 +23,14 @@ const root = document.getElementById('app');
 const RUTE = {
   '/': { publik: true, judul: 'Portal Internal', muat: () => import('./pages/landing.js') },
   '/masuk': { publik: true, judul: 'Masuk', muat: () => import('./pages/masuk.js') },
+  '/daftar': { publik: true, judul: 'Daftar', muat: () => import('./pages/daftar.js') },
   '/akses-ditolak': { publik: true, judul: 'Akses Ditolak', muat: () => import('./pages/akses-ditolak.js') },
   '/pilih-peran': { tanpaShell: true, judul: 'Pilih Peran', muat: () => import('./pages/pilih-peran.js'), izin: P.isSuperAdminAsli },
   '/beranda': { judul: 'Beranda', muat: () => import('./pages/beranda.js'), izin: P.isPegawai },
   '/notifikasi': { judul: 'Notifikasi', muat: () => import('./pages/notifikasi.js') },
   '/cari': { judul: 'Pencarian', muat: () => import('./pages/cari.js'), izin: P.isPegawai },
   '/pengaturan/pengguna': { judul: 'Pengguna & Hak Akses', muat: () => import('./pages/pengguna.js'), izin: P.isSuperAdmin },
+  '/pengaturan/pendaftaran': { judul: 'Permintaan Pendaftaran', muat: () => import('./pages/pendaftaran.js'), izin: P.isSuperAdmin },
   '/pengaturan/pokja': { judul: 'Pokja', muat: () => import('./pages/pokja.js'), izin: P.isSuperAdmin },
   '/pengaturan/pengumuman': { judul: 'Pengumuman', muat: () => import('./pages/pengumuman.js'), izin: P.bolehKelolaPengumuman },
   '/pengaturan/log-aktivitas': { judul: 'Log Aktivitas', muat: () => import('./pages/log-aktivitas.js'), izin: P.isSuperAdmin },
@@ -97,6 +100,7 @@ async function muatSesi({ login = false } = {}) {
     simpanSesi(s);
     mulaiRealtime(s);
     mulaiPantauIdle();
+    mulaiKehadiran();
     mulaiGeserAtas(); mulaiPaskan();
     return s;
   }

@@ -1438,6 +1438,7 @@ export async function ubahUsulanLanjutan(id, d) {
 }
 export * from './pratinjau-t34.js';
 export * from './pratinjau-t56.js';
+export * from './pratinjau-t18.js';
 export const _dalam = {
   get db() { return db; }, simpan, log, galat, uid, sekarang, salin, tunggu, isSA, diPokja, pokjaEf, peran, isPeg, idsPokja, namaSaya,
   sayaAktif, pokjaById, beriTahu, anggotaPokja, penerimaTahap, usulanTerlihat, bnbaTerlihat, ambilU, tahapU, samarAngka, samarAlamat, pen,
