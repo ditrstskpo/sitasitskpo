@@ -4,6 +4,7 @@ import { angka, tanggal } from '../core/util.js';
 import { rupiah } from '../core/bnba.js';
 import { namaUnduhan } from '../core/komp.js';
 import { susunProfil, HASIL_LABEL, HASIL_WARNA, fotoProfilDari, daftarFotoDok } from './_profil-data.js';
+import { teksKondisiRinci } from './_kondisi-barang.js';
 
 let janji;
 function muatPdfLib() {
@@ -245,7 +246,7 @@ export async function unduhProfilPdf({ d, smv, dok, penuh = null, mode = 'intern
   if (i) {
     kv(`Isian terakhir · ${i.label}`, [['Tanggal kunjungan', tanggal(i.tgl_kunjungan)], ['Hasil', HASIL_LABEL[i.hasil] || i.hasil || '—'], ['Usaha berjalan', i.usaha_berjalan == null ? '—' : i.usaha_berjalan ? 'Ya' : 'Tidak'],
       ['Pendapatan kotor / pengeluaran', `${rupiah(i.pendapatan_kotor)} / ${rupiah(i.pengeluaran)}`], ['Pendapatan bersih', `${rupiah(i.pendapatan_bersih)}${i.kenaikan == null ? '' : ' (' + (i.kenaikan > 0 ? '+' : '') + angka(i.kenaikan) + '%)'}`],
-      ['Kondisi barang', i.kondisi_barang || '—'], ['Modal usaha', `${rupiah(i.modal_usaha)} · ${i.sumber_modal || '—'}`], ['Kendala', i.ringkasan_kendala || i.kendala || 'Tidak ada kendala tercatat.'],
+      ['Kondisi barang', teksKondisiRinci(i) || '—'], ['Modal usaha', `${rupiah(i.modal_usaha)} · ${i.sumber_modal || '—'}`], ['Kendala', i.ringkasan_kendala || i.kendala || 'Tidak ada kendala tercatat.'],
       ['Petugas / verifikator', `${i.petugas_nama || '—'} / ${i.diverifikasi_nama || '—'}`]]);
   }
   kakiSemua();

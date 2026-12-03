@@ -109,6 +109,11 @@ export const KONDISI = [
   ['Rusak berat', 'circle-x', 'Tidak bisa dipakai lagi'], ['Hilang', 'search', 'Barang tidak ditemukan'],
   ['Dijual/dipindahtangankan', 'repeat', 'Barang sudah bukan milik PM'], ['Tidak ada barang', 'box', 'Bantuan berupa uang/modal saja'],
 ];
+/** Kondisi yang dicentang per barang (v2.18.0). 'Tidak ada barang' dipilih sekali untuk seluruh isian. */
+export const KONDISI_BARANG = KONDISI.filter(([k]) => k !== 'Tidak ada barang');
+import { JENIS_TAMBAHAN, teksKondisiRinci } from './_kondisi-barang.js';
+export { JENIS_TAMBAHAN };
+export { teksKondisiRinci };
 const CONTOH_KENDALA = ['Modal masih kurang', 'Pembeli sepi', 'Harga bahan baku naik', 'Peralatan rusak', 'Belum ada tempat usaha tetap', 'Cuaca/musim hujan', 'PM atau keluarga sakit', 'Belum bisa membuat pembukuan'];
 
 /** Hitung mundur jatuh tempo: { n, teks, kelas } */
@@ -186,6 +191,9 @@ export async function bukaFormSmv({ bnba_id, putaran, onSelesai }) {
     id: i.id || null, tgl_kunjungan: i.tgl_kunjungan || hariIni(), usaha_berjalan: i.usaha_berjalan ?? null, usaha_berubah: i.usaha_berubah ?? null, usaha_baru: i.usaha_baru || '',
     pendapatan_kotor: i.pendapatan_kotor ?? null, pengeluaran: i.pengeluaran ?? null, rincian_pengeluaran: i.rincian_pengeluaran || '', tambah_pekerja: i.tambah_pekerja ?? 0,
     kondisi_barang: i.kondisi_barang || '', catatan_barang: i.catatan_barang || '', modal_usaha: i.modal_usaha ?? null, sumber_modal: i.sumber_modal || '',
+    kondisi_rinci: (Array.isArray(i.kondisi_rinci) && i.kondisi_rinci.length ? i.kondisi_rinci
+      : (f.inventaris || []).filter((x) => x?.nama).map((x) => ({ nama: x.nama, jumlah: x.jumlah ?? null, satuan: x.satuan || null, sumber: 'inventaris', jenis_tambahan: null, kondisi: null, catatan: '' }))).map((x) => ({ ...x })),
+    tanpa_barang: i.kondisi_barang === 'Tidak ada barang',
     kendala: i.kendala || '', perkembangan: i.perkembangan || '', dasar: f.dasar, dasar_pendapatan: f.dasar ?? i.dasar_pendapatan ?? null,
   };
   let langkah = 0, foto = f.foto || [];
@@ -193,7 +201,7 @@ export async function bukaFormSmv({ bnba_id, putaran, onSelesai }) {
 
   const data = () => ({ bnba_id, putaran: Number(putaran), tgl_kunjungan: v.tgl_kunjungan, usaha_berjalan: v.usaha_berjalan, usaha_berubah: v.usaha_berjalan ? v.usaha_berubah : null,
     usaha_baru: v.usaha_baru, pendapatan_kotor: v.pendapatan_kotor, pengeluaran: v.pengeluaran, rincian_pengeluaran: v.rincian_pengeluaran, tambah_pekerja: v.tambah_pekerja,
-    kondisi_barang: v.kondisi_barang, catatan_barang: v.catatan_barang, modal_usaha: v.modal_usaha, sumber_modal: v.sumber_modal, kendala: v.kendala, perkembangan: v.perkembangan,
+    kondisi_barang: v.tanpa_barang ? 'Tidak ada barang' : '', kondisi_rinci: v.tanpa_barang ? [] : v.kondisi_rinci.filter((x) => String(x.nama || '').trim()), catatan_barang: v.catatan_barang, modal_usaha: v.modal_usaha, sumber_modal: v.sumber_modal, kendala: v.kendala, perkembangan: v.perkembangan,
     dasar_pendapatan: f.dasar == null ? v.dasar_pendapatan : null });
   const ya = (k, nilai, jud, sub, ik) => html`<button type="button" class="pilih-besar ${v[k] === nilai ? 'on' : ''}" data-pilih="${k}" data-nilai="${String(nilai)}" aria-pressed="${v[k] === nilai}">
     <span class="pb-ikon">${raw(ikon(ik, 26))}</span><span><b>${jud}</b><small>${sub}</small></span><span class="pb-cek">${raw(ikon('check', 18))}</span></button>`;
@@ -236,9 +244,20 @@ export async function bukaFormSmv({ bnba_id, putaran, onSelesai }) {
       <div class="form-grid" style="margin-top:16px">${rp('modal_usaha', 'Modal usaha saat ini (perkiraan)')}
         <div class="field"><label class="label" for="smv-sumber">Sumber modal</label><input id="smv-sumber" class="input" data-v="sumber_modal" value="${v.sumber_modal}" placeholder="mis. bantuan ATENSI dan tabungan"></div></div>`;
     if (langkah === 3) return html`
-      <h3 class="tanya">Bagaimana kondisi barang bantuan sekarang?<span class="wajib">*</span></h3>
-      <div class="pilih-kondisi">${KONDISI.map(([k, ik, sub]) => html`<button type="button" class="pilih-besar kecil ${v.kondisi_barang === k ? 'on' : ''}" data-kondisi="${k}" aria-pressed="${v.kondisi_barang === k}">
-        <span class="pb-ikon">${raw(ikon(ik, 22))}</span><span><b>${k}</b><small>${sub}</small></span><span class="pb-cek">${raw(ikon('check', 16))}</span></button>`)}</div>
+      <h3 class="tanya">Bagaimana kondisi tiap barang bantuan sekarang?<span class="wajib">*</span></h3>
+      <p class="redup" style="margin:-6px 0 12px">Daftar barang diambil dari asesmen awal. Centang satu kondisi untuk setiap barang. Barang yang belum tercatat atau baru dibeli dapat ditambahkan.</p>
+      ${v.tanpa_barang ? html`<div class="info-card biru">${raw(ikon('info', 20, 'ik'))}<span>Dicatat: <b>tidak ada barang</b> (bantuan berupa uang/modal saja). <button type="button" class="btn btn-ghost btn-sm" data-ada-barang>Ada barang, isi daftar</button></span></div>`
+        : html`<div class="kb-daftar" data-ri-daftar>${v.kondisi_rinci.length ? v.kondisi_rinci.map((x, n) => html`<div class="kb-baris ${x.kondisi ? 'ok' : ''}" data-ri-baris="${n}">
+            <div class="kb-kepala"><b>${x.nama}</b>${x.jumlah ? html`<span class="kb-jml">${x.jumlah}${x.satuan ? ' ' + x.satuan : ''}</span>` : ''}
+              ${x.sumber === 'tambahan' ? html`<span class="badge b-gold kecil">Tambahan · ${JENIS_TAMBAHAN[x.jenis_tambahan] || 'tambahan'}</span><button type="button" class="btn btn-ghost btn-sm" data-ri-hapus="${n}" aria-label="Hapus ${x.nama}">${raw(ikon('trash', 14))}</button>` : html`<span class="badge b-lock kecil">Asesmen awal</span>`}</div>
+            <div class="kb-pilih" role="radiogroup" aria-label="Kondisi ${x.nama}">${KONDISI_BARANG.map(([k]) => html`<button type="button" role="radio" class="kb-opsi ${x.kondisi === k ? 'on' : ''}" aria-checked="${x.kondisi === k}" data-ri-kondisi="${n}" data-nilai="${k}">${k}</button>`)}</div>
+            <input class="input kb-cat" data-ri-cat="${n}" maxlength="200" value="${x.catatan || ''}" placeholder="Catatan barang ini (opsional), mis. roda perlu diganti" aria-label="Catatan ${x.nama}"></div>`)
+          : html`<p class="redup">Belum ada daftar barang dari asesmen awal. Tambahkan barang di bawah, atau pilih "Tidak ada barang".</p>`}</div>
+        <div class="kb-tambah" data-ri-tambah><b>Tambah barang</b>
+          <div class="kb-form"><input class="input" data-ri-nama placeholder="Nama barang" maxlength="120" aria-label="Nama barang tambahan"><input class="input kb-jml-in" data-ri-jml inputmode="numeric" placeholder="Jumlah" aria-label="Jumlah"><input class="input ri-sat-in" data-ri-sat maxlength="30" placeholder="Satuan" aria-label="Satuan">
+            <select class="select" data-ri-jenis aria-label="Jenis barang tambahan"><option value="awal_terlewat">Bantuan awal yang belum tercatat</option><option value="beli_baru">Dibeli baru oleh PM</option></select>
+            <button type="button" class="btn btn-secondary" data-ri-tambah-btn>${raw(ikon('plus', 16))} Tambah</button></div></div>
+        <div style="margin-top:10px"><button type="button" class="btn btn-ghost btn-sm" data-tanpa-barang>${raw(ikon('box', 16))} Tidak ada barang (bantuan berupa uang/modal saja)</button></div>`}
       <div class="field" style="margin-top:14px"><label class="label" for="smv-cbarang">Catatan barang</label><input id="smv-cbarang" class="input" data-v="catatan_barang" value="${v.catatan_barang}" placeholder="mis. roda gerobak perlu diganti"></div>
       <div class="field" style="margin-top:18px"><label class="label" for="smv-kendala">Kendala yang dihadapi PM</label>
         <div class="chip-contoh" aria-label="Contoh kendala, ketuk untuk menambahkan">${CONTOH_KENDALA.map((c) => html`<button type="button" data-contoh="${c}">${raw(ikon('plus', 14))} ${c}</button>`)}</div>
@@ -246,7 +265,7 @@ export async function bukaFormSmv({ bnba_id, putaran, onSelesai }) {
         <div class="help">Ringkasan kendala dibuat otomatis untuk laporan dan dapat dikoreksi Kapokja Supermonev.</div></div>
       <div style="margin-top:18px" data-foto></div>`;
     // langkah 4: periksa
-    return ringkasan(f, { ...v, pendapatan_bersih: bersihDari(v) }, foto, { sunting: true });
+    return ringkasan(f, { ...v, kondisi_rinci: v.tanpa_barang ? [] : v.kondisi_rinci, kondisi_barang: v.tanpa_barang ? 'Tidak ada barang' : v.kondisi_barang, pendapatan_bersih: bersihDari(v) }, foto, { sunting: true });
   }
   function render() {
     const h = perkiraan(v);
@@ -309,10 +328,14 @@ export async function bukaFormSmv({ bnba_id, putaran, onSelesai }) {
     if (n === 1 && v.usaha_berjalan && v.usaha_berubah == null) return 'Pilih jawaban: apakah jenis usaha masih sama?';
     if (n === 1 && v.usaha_berjalan && v.usaha_berubah && !v.usaha_baru.trim()) return 'Tuliskan jenis usaha yang sekarang.';
     if (n === 2 && v.usaha_berjalan && (v.pendapatan_kotor == null || v.pengeluaran == null)) return 'Isi pendapatan kotor dan pengeluaran per bulan (tulis 0 bila tidak ada).';
-    if (n === 3 && !v.kondisi_barang) return 'Pilih kondisi barang bantuan.';
+    if (n === 3 && !v.tanpa_barang) {
+      if (!v.kondisi_rinci.length) return 'Isi minimal satu barang bantuan, atau pilih "Tidak ada barang".';
+      const k = v.kondisi_rinci.find((x) => !x.kondisi); if (k) return `Pilih kondisi barang untuk "${k.nama}".`;
+    }
     return null;
   };
   m.el.addEventListener('input', (e) => {
+    if (e.target.matches?.('[data-ri-cat]')) { v.kondisi_rinci[Number(e.target.dataset.riCat)].catatan = e.target.value; return; }
     const k = e.target.dataset?.v; if (!k) return;
     v[k] = e.target.matches('[data-rp]') ? angkaDari(e.target.value) : e.target.value;
     if (['pendapatan_kotor', 'pengeluaran', 'dasar_pendapatan'].includes(k)) { segarBersih(); segarPerkiraan(); }
@@ -320,7 +343,22 @@ export async function bukaFormSmv({ bnba_id, putaran, onSelesai }) {
   m.el.addEventListener('click', async (e) => {
     const t = e.target.closest('button'); if (!t) return;
     if (t.matches('[data-pilih]')) { v[t.dataset.pilih] = t.dataset.nilai === 'true'; if (t.dataset.pilih === 'usaha_berjalan' && !v.usaha_berjalan) v.usaha_berubah = null; render(); return; }
-    if (t.matches('[data-kondisi]')) { v.kondisi_barang = t.dataset.kondisi; m.body.querySelectorAll('[data-kondisi]').forEach((b) => { b.classList.toggle('on', b === t); b.setAttribute('aria-pressed', String(b === t)); }); return; }
+    if (t.matches('[data-ri-kondisi]')) {
+      const n = Number(t.dataset.riKondisi); v.kondisi_rinci[n].kondisi = t.dataset.nilai;
+      const baris = t.closest('[data-ri-baris]'); baris.classList.add('ok');
+      baris.querySelectorAll('[data-ri-kondisi]').forEach((b) => { const on = b === t; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }); return;
+    }
+    if (t.matches('[data-ri-hapus]')) { v.kondisi_rinci.splice(Number(t.dataset.riHapus), 1); return render(); }
+    if (t.matches('[data-tanpa-barang]')) { v.tanpa_barang = true; return render(); }
+    if (t.matches('[data-ada-barang]')) { v.tanpa_barang = false; return render(); }
+    if (t.matches('[data-ri-tambah-btn]')) {
+      const b = t.closest('[data-ri-tambah]'), nama = b.querySelector('[data-ri-nama]').value.trim();
+      if (!nama) return galat('Tulis nama barang yang akan ditambahkan.');
+      if (v.kondisi_rinci.length >= 60) return galat('Maksimal 60 barang per isian.');
+      v.kondisi_rinci.push({ nama, jumlah: b.querySelector('[data-ri-jml]').value.trim() || null, satuan: b.querySelector('[data-ri-sat]').value.trim() || null, sumber: 'tambahan',
+        jenis_tambahan: b.querySelector('[data-ri-jenis]').value, kondisi: null, catatan: '' });
+      galat(''); return render();
+    }
     if (t.matches('[data-langkah-pekerja]')) { v.tambah_pekerja = Math.max(0, (Number(v.tambah_pekerja) || 0) + Number(t.dataset.langkahPekerja)); m.body.querySelector('[data-pekerja]').textContent = v.tambah_pekerja; return; }
     if (t.matches('[data-contoh]')) { const ta = m.body.querySelector('[data-v="kendala"]'); v.kendala = (v.kendala.trim() ? v.kendala.trim().replace(/[.]?$/, '. ') : '') + t.dataset.contoh + '.'; ta.value = v.kendala; ta.focus(); return; }
     if (t.matches('[data-ke]')) { const n = Number(t.dataset.ke); if (n > langkah) { const er = cekLangkah(langkah); if (er) return galat(er); } langkah = n; return render(); }
@@ -365,7 +403,9 @@ function ringkasan(f, v, foto = [], { sunting = false } = {}) {
         ${baris('Pendapatan kotor', rupiah(v.pendapatan_kotor))}${baris('Pengeluaran', rupiah(v.pengeluaran))}${baris('Rincian', v.rincian_pengeluaran || '—')}
         ${baris('Pendapatan bersih', html`<b>${rupiah(v.pendapatan_bersih)}</b>`)}${baris('Modal usaha', rupiah(v.modal_usaha))}${baris('Sumber modal', v.sumber_modal || '—')}</dl></section>
       <section class="card datar"><h3 class="card-title">${raw(ikon('box', 18))} Barang bantuan</h3><dl class="kv-baris">
-        ${baris('Kondisi', v.kondisi_barang || '—')}${baris('Catatan', v.catatan_barang || '—')}${baris('Rincian bantuan', f.rincian_barang || '—')}</dl></section>
+        ${(v.kondisi_rinci || []).length
+          ? baris('Kondisi per barang', html`<ul class="kb-ringkas">${v.kondisi_rinci.map((x) => html`<li><b>${x.nama}</b>${x.jumlah ? ` ×${x.jumlah}${x.satuan ? ' ' + x.satuan : ''}` : ''}${x.sumber === 'tambahan' ? html` <span class="badge b-gold kecil">tambahan</span>` : ''}: ${x.kondisi || '—'}${x.catatan ? html` <small class="redup">(${x.catatan})</small>` : ''}</li>`)}</ul>`)
+          : baris('Kondisi', v.kondisi_barang || '—')}${baris('Catatan', v.catatan_barang || '—')}${baris('Rincian bantuan', f.rincian_barang || '—')}</dl></section>
       <section class="card datar"><h3 class="card-title">${raw(ikon('circle-alert', 18))} Kendala</h3><p>${v.kendala || '—'}</p>
         ${v.ringkasan_kendala ? html`<p class="ringkas-kendala">${raw(ikon('sparkles', 16))} <span><b>Ringkasan:</b> ${v.ringkasan_kendala}</span></p>` : ''}
         ${(v.kategori_kendala || []).length ? html`<div class="chips" style="margin-top:8px">${v.kategori_kendala.map((k) => html`<span class="badge b-gold kecil">${k}</span>`)}</div>` : ''}</section>

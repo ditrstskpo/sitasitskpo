@@ -497,6 +497,7 @@ export const pesanPercakapan = (id, sebelum = null, batas = 50) => rpc('pesan_pe
 export const kirimPesan = (id, isi) => rpc('kirim_pesan', { p_id: id, p_isi: isi });
 export const tandaiBacaPercakapan = (id) => rpc('tandai_baca_percakapan', { p_id: id });
 export const hapusPesan = (id) => rpc('hapus_pesan', { p_id: id });
+export const pesertaPercakapan = (id) => rpc('peserta_percakapan', { p_id: id });
 export const kontakPesan = (q = '') => rpc('kontak_pesan', { p_q: q });
 // Dokumentasi PM
 export const statusDokPm = (bnbaId) => rpc('status_dok_pm', { p_bnba: bnbaId });

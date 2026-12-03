@@ -14,6 +14,7 @@ import { rupiah, JENIS_BANTUAN, KLASTER } from '../core/bnba.js';
 import { PROVINSI } from './_t34.js';
 import { HASIL, URUT_HASIL, lencanaHasil, labelPutaran, namaBulan, grafikMingguan, aturMingguan, mingguanAktif, daftarPutaran, namaPutaran } from './_smv.js';
 import { CONFIG } from '../config.js';
+import { teksKondisiRinci } from './_kondisi-barang.js';
 
 const nikSamar = (n) => (n && n.length >= 8 ? n.slice(0, 4) + '••••••••' + n.slice(-4) : n || '—');
 // v2.14.0: NIK lengkap untuk internal Direktorat; disamarkan bila dipilih "Untuk instansi luar"
@@ -44,6 +45,7 @@ function slide2(r) {
     <div class="sl-kepala"><span class="sl-pita">Supermonev · ${r.label_putaran || labelPutaran(r.putaran)}</span><b>${r.nama}</b><small>Situasi barang &amp; permodalan</small></div>
     <div class="sl-isi dua">
       <div class="sl-kotak"><small>4 · Situasi barang bantuan</small><span class="sl-lencana netral">${r.kondisi_barang || '—'}</span>
+        ${(r.kondisi_rinci || []).length ? html`<ul class="sl-rinci">${r.kondisi_rinci.slice(0, 6).map((x) => html`<li><b>${x.nama}</b>${x.sumber === 'tambahan' ? ' (tambahan)' : ''}: ${x.kondisi || '—'}</li>`)}</ul>` : ''}
         <p class="sl-redup">${r.catatan_barang || ''}</p><p><b>Bantuan:</b> ${JENIS_BANTUAN[r.jenis_bantuan] || r.jenis_bantuan || '—'} · ${rupiah(r.nilai_bantuan)}</p><p class="sl-redup">${r.rincian_barang || ''}</p>
         ${inv.length ? html`<table class="sl-tabel"><tr><th>Barang</th><th>Jml</th><th>Nilai</th></tr>${inv.slice(0, 4).map((x) => html`<tr><td>${x.nama}</td><td>${x.jumlah} ${x.satuan || ''}</td><td>${rupiah(x.nilai)}</td></tr>`)}</table>
           <p class="sl-redup">Verifikasi belanja: ${r.belanja?.status === 'terverifikasi' ? 'terverifikasi' : r.belanja?.status || 'belum'}</p>` : html`<p class="sl-redup">Daftar inventaris belum diunggah.</p>`}</div>
@@ -240,7 +242,8 @@ async function buatPptx(kel, { foto = true, judul = 'Laporan Supermonev', ket = 
     s2.addShape(p.ShapeType.roundRect, { x: 0.75, y: 2.0, w: 3.2, h: 0.7, fill: { color: baik ? 'DDF1E8' : 'FBF0CC' }, rectRadius: 0.1 });
     s2.addText(r.kondisi_barang || '-', { x: 0.75, y: 2.0, w: 3.2, h: 0.7, fontFace: F, fontSize: 18, bold: true, color: baik ? '0E5530' : '6B4E08', align: 'center', valign: 'middle' });
     s2.addText([{ text: 'Bantuan: ', options: { bold: true } }, { text: `${JENIS_BANTUAN[r.jenis_bantuan] || r.jenis_bantuan || '-'} · ${rupiah(r.nilai_bantuan)}`, options: { breakLine: true } },
-      { text: r.rincian_barang || '', options: { color: REDUP, breakLine: true } }, { text: r.catatan_barang ? 'Catatan: ' + r.catatan_barang : '', options: { color: REDUP } }],
+      { text: r.rincian_barang || '', options: { color: REDUP, breakLine: true } }, { text: r.catatan_barang ? 'Catatan: ' + r.catatan_barang : '', options: { color: REDUP, breakLine: !!(r.kondisi_rinci || []).length } },
+      ...(r.kondisi_rinci || []).slice(0, 6).map((x, n, a) => ({ text: `• ${x.nama}${x.sumber === 'tambahan' ? ' (tambahan)' : ''}: ${x.kondisi || '—'}`, options: { color: JUDUL, breakLine: n < a.length - 1 } }))],
     { x: 0.75, y: 2.85, w: 5.6, h: 1.1, fontFace: F, fontSize: 13, color: JUDUL, valign: 'top' });
     const inv = r.belanja?.inventaris || [];
     if (inv.length) {
@@ -480,9 +483,9 @@ export async function render(el) {
             data: KLASTER.map((kl) => { const x = kel.filter((r) => (r.akhir?.klaster || r.klaster) === kl); const n = (k) => x.filter((r) => r.hasil === k).length;
               return [kl, x.length, ...URUT_HASIL.map(n), x.length ? Math.round(((n('berhasil') + n('berhasil_catatan')) / x.length) * 1000) / 10 : null]; }).filter((r) => r[1] > 0) },
           { nama: 'Per Minggu', kolom: ['NAMA PM', 'NIK', 'KLASTER', 'POKJA', 'KAB/KOTA', 'PROVINSI', 'BULAN', mingguanAktif() ? 'MINGGU KE' : 'PUTARAN', 'JATUH TEMPO', 'TGL KUNJUNGAN', 'HASIL', 'USAHA BERJALAN', 'JENIS USAHA', 'PENDAPATAN KOTOR', 'PENGELUARAN',
-            'PENDAPATAN BERSIH', 'SEBELUM BANTUAN', 'PERUBAHAN (%)', 'TAMBAH PEKERJA', 'KONDISI BARANG', 'MODAL USAHA', 'SUMBER MODAL', 'RINGKASAN KENDALA', 'KATEGORI KENDALA', 'PETUGAS', 'VERIFIKATOR'],
+            'PENDAPATAN BERSIH', 'SEBELUM BANTUAN', 'PERUBAHAN (%)', 'TAMBAH PEKERJA', 'KONDISI BARANG', 'KONDISI PER BARANG', 'MODAL USAHA', 'SUMBER MODAL', 'RINGKASAN KENDALA', 'KATEGORI KENDALA', 'PETUGAS', 'VERIFIKATOR'],
           data: rows.map((r) => [r.nama, tampilNik(r.nik), r.klaster || '', r.pokja_nama, r.kabkota, r.provinsi, r.bulan || '', r.putaran, r.jatuh_tempo, r.tgl_kunjungan, HASIL[r.hasil]?.l, r.usaha_berjalan ? 'Ya' : 'Tidak', r.usaha_berubah ? 'Berubah: ' + (r.usaha_baru || '') : 'Sama',
-            r.pendapatan_kotor, r.pengeluaran, r.pendapatan_bersih, r.dasar_pendapatan, r.kenaikan, r.tambah_pekerja, r.kondisi_barang, r.modal_usaha, r.sumber_modal, r.ringkasan_kendala, (r.kategori_kendala || []).join('; '), r.petugas_nama, r.diverifikasi_nama]) }]);
+            r.pendapatan_kotor, r.pengeluaran, r.pendapatan_bersih, r.dasar_pendapatan, r.kenaikan, r.tambah_pekerja, r.kondisi_barang, teksKondisiRinci(r), r.modal_usaha, r.sumber_modal, r.ringkasan_kendala, (r.kategori_kendala || []).join('; '), r.petugas_nama, r.diverifikasi_nama]) }]);
         toast('Excel laporan Supermonev terunduh.');
       } else {
         const w = document.createElement('div'); w.className = 'cetak-slide'; document.body.appendChild(w);

@@ -11,7 +11,7 @@ import { pasangEfek, segarkanEfek } from '../core/efek.js';
 import { chipPokjaU } from '../core/bnba.js';
 import { PROVINSI } from './_t34.js';
 import { STATUS_SMV, lencanaStatus, chipJatuhTempo, bukaFormSmv, catatanPratinjau, aturMingguan, labelPutaran, namaPutaran, daftarPutaran, mingguanAktif, namaBulan } from './_smv.js';
-import { rekomendasi, lokasiPenyaluran } from './_rekom-petugas.js';
+import { rekomendasi, rekomPm, lokasiPenyaluran, lokasiDomisili } from './_rekom-petugas.js';
 
 export async function render(el) {
   // v2.11.0: jadwal mingguan → bawaan menampilkan bulan ini saja (pilih "Semua bulan" untuk melihat semuanya)
@@ -88,7 +88,9 @@ export async function render(el) {
         <div class="gk-isi">${rows.map((r) => html`<div class="baris-tugas ${pilih.has(kunci(r)) ? 'dipilih' : ''}">
           ${boleh ? html`<label class="cek-besar"><input type="checkbox" data-pilih="${kunci(r)}" ${pilih.has(kunci(r)) ? raw('checked') : ''} ${r.isian_id ? raw('disabled title="Formulir sudah diisi"') : ''} aria-label="Pilih ${r.nama}"><span></span></label>` : ''}
           <div class="bt-pm"><b>${r.nama}</b><small class="mono">${r.nik}</small>
-            <small class="bt-lokasi" title="Lokasi penyaluran bantuan">${raw(ikon('map-pin', 13))} Disalurkan di ${lokasiPenyaluran(r)}${(r.penyalur || []).length ? html` · oleh ${r.penyalur.join(', ')}` : ''}</small></div>
+            <small class="bt-lokasi" title="Alamat domisili PM">${raw(ikon('home', 13))} Domisili: ${lokasiDomisili(r)}</small>
+            <small class="bt-lokasi" title="Lokasi penyaluran bantuan">${raw(ikon('map-pin', 13))} Disalurkan di ${lokasiPenyaluran(r)}${(r.penyalur || []).length ? html` · oleh ${r.penyalur.join(', ')}` : ''}</small>
+            ${boleh && !r.isian_id && r.status === 'belum_ditugaskan' ? rekomPmBaris(r) : ''}</div>
           <div class="bt-info">${chipPokjaU(r)}<span class="redup">${labelPutaran(r.putaran)} · ${tanggal(r.jatuh_tempo)}</span></div>
           <div class="bt-tempo">${['belum_ditugaskan', 'ditugaskan'].includes(r.status) ? chipJatuhTempo(r.jatuh_tempo) : ''}</div>
           <div class="bt-status">${lencanaStatus(STATUS_SMV, r.status)}<small>${r.petugas_nama ? html`${raw(ikon('user', 13))} ${r.petugas_nama}` : ''}</small></div>
@@ -96,6 +98,12 @@ export async function render(el) {
     })}`);
     segarkanEfek(el);
   }
+  // Rekomendasi per PM: di samping PM jatuh tempo, klik nama untuk membuka penugasan dengan petugas itu terpilih
+  const rekomPmBaris = (r) => {
+    const top = rekomPm(r, petugas).filter((x) => x.skor > 0).slice(0, 2);
+    if (!top.length) return html`<small class="rekom-pm kosong">${raw(ikon('sparkles', 13))} Belum ada rekomendasi (tidak ada petugas penyalur atau pendamping di wilayah ini)</small>`;
+    return html`<span class="rekom-pm">${raw(ikon('sparkles', 13))}<span class="redup">Rekomendasi:</span>${top.map((x) => html`<button type="button" class="rekom-chip pm" data-rekom-pm="${kunci(r)}" data-rekom-petugas="${x.p.id}" title="${x.alasan.join(' · ')}"><b>${x.p.nama}</b><small>${x.tipe === 'penyalur' ? 'Penyalur' : x.tipe === 'domisili' ? 'Bertugas di ' + x.p.domisili_kabkota : 'Satu provinsi'}</small></button>`)}</span>`;
+  };
   const rekomGrup = (k, bisa) => {
     const top = rekomendasi(bisa, petugas).filter((x) => x.skor > 0).slice(0, 2);
     if (!top.length) return '';
@@ -123,37 +131,54 @@ export async function render(el) {
     } catch (e) { $('[data-daftar]').innerHTML = String(kotakGalat(pesanGalat(e))); $('[data-daftar] [data-ulang]')?.addEventListener('click', muat); }
   }
 
+  // Penugasan: tiap PM boleh diberi petugas yang berbeda. Bawaan = petugas dengan rekomendasi tertinggi (bila ada).
   function bukaTugaskan(praPilih = null) {
-    const daftar = [...pilih.values()], urut = rekomendasi(daftar, petugas), adaRek = urut.some((x) => x.skor > 0);
+    const daftar = [...pilih.values()];
+    const opsiPetugas = (r, pilihan) => {
+      const urut = rekomPm(r, petugas), rek = urut.filter((x) => x.skor > 0), lain = urut.filter((x) => x.skor === 0);
+      const o = (x) => html`<option value="${x.p.id}" ${x.p.id === pilihan ? raw('selected') : ''}>${x.p.nama}${x.alasan.length ? ' — ' + x.alasan[0] : ''} (${angka(x.p.beban)} PM)</option>`;
+      return html`<option value="">— pilih petugas —</option>${rek.length ? html`<optgroup label="Rekomendasi">${rek.map(o)}</optgroup>` : ''}<optgroup label="Semua pegawai">${lain.map(o)}</optgroup>`;
+    };
+    const awal = (r) => praPilih || rekomPm(r, petugas).find((x) => x.skor > 0)?.p.id || '';
     const m = bukaModal({
-      judul: `Tugaskan ${angka(daftar.length)} PM ke Petugas`, laci: true, ukuran: 'lebar',
-      isi: String(html`<p class="redup" style="margin-bottom:12px">Pilih satu pegawai. Yang paling cocok dengan lokasi penyaluran ada di atas. Angka di kanan = jumlah PM aktif yang sedang ia pegang.</p>
-        <label class="input-ikon" style="margin-bottom:12px">${raw(ikon('search', 18))}<input class="input" data-cari-modal placeholder="Cari nama, pokja, atau kabupaten/kota" aria-label="Cari pegawai"></label>
-        <div class="pilih-petugas" role="radiogroup" aria-label="Pegawai atau petugas">${urut.map(({ p, skor, alasan }, i) => html`${adaRek && i === 0 && skor > 0 ? html`<h3 class="pp-judul">${raw(ikon('sparkles', 16))} Rekomendasi untuk lokasi ini</h3>` : ''}${adaRek && skor === 0 && (i === 0 || urut[i - 1].skor > 0) ? html`<h3 class="pp-judul">Semua pegawai</h3>` : ''}<label class="pp-kartu ${skor > 0 ? 'rekom' : ''}" data-teks="${(p.nama + ' ' + (p.peran || '') + ' ' + (p.domisili_kabkota || '') + ' ' + p.jenis).toLowerCase()}"><input type="radio" name="petugas" value="${p.id}" ${praPilih === p.id ? raw('checked') : ''}>
-          <span class="pp-av">${raw(ikon(p.jenis === 'Petugas lapangan' ? 'navigation' : 'users', 22))}</span><span class="pp-nm"><b>${p.nama}</b><small>${p.peran || p.jenis}${p.domisili_kabkota ? ' · berdomisili di ' + p.domisili_kabkota : ''}</small>
-            ${alasan.length ? html`<span class="chips">${alasan.map((x) => html`<span class="badge b-ok kecil">${x}</span>`)}</span>` : ''}</span>
-          <span class="pp-beban"><b>${angka(p.beban)}</b><small>PM aktif</small></span></label>`)}</div>
+      judul: `Tugaskan ${angka(daftar.length)} PM`, laci: true, ukuran: 'lebar',
+      isi: String(html`<p class="redup" style="margin-bottom:12px">Setiap PM punya pilihan petugasnya sendiri. Petugas penyalur atau pendamping yang bertugas di kab/kota domisili PM sudah terisi otomatis; ubah bila perlu. Angka dalam kurung = PM aktif yang sedang dipegang petugas.</p>
+        ${daftar.length > 1 ? html`<div class="tg-semua"><label class="label" for="tg-semua">Satu petugas untuk semua PM</label><div class="tg-semua-baris"><select id="tg-semua" class="select" data-semua><option value="">— pilih petugas —</option>${petugas.map((p) => html`<option value="${p.id}">${p.nama} (${angka(p.beban)} PM)</option>`)}</select><button type="button" class="btn btn-secondary btn-sm" data-terapkan-semua>Terapkan ke semua</button></div></div>` : ''}
+        <div class="tg-daftar">${daftar.map((r) => html`<div class="tg-baris" data-tg="${kunci(r)}"><div class="tg-pm"><b>${r.nama}</b><small>${labelPutaran(r.putaran)} · Domisili ${lokasiDomisili(r)}${r.petugas_nama ? html` · <span class="redup">kini: ${r.petugas_nama}</span>` : ''}</small></div>
+          <select class="select" data-tg-petugas aria-label="Petugas untuk ${r.nama}">${opsiPetugas(r, awal(r))}</select></div>`)}</div>
         <div class="field" style="margin-top:16px"><label class="label" for="tg-cat">Catatan untuk petugas (opsional)</label><textarea id="tg-cat" class="textarea" rows="2" placeholder="mis. Mohon dikunjungi minggu ini; koordinasi dengan pendamping setempat"></textarea></div>
-        <details class="rincian-pilih" style="margin-top:14px"><summary>Lihat ${angka(daftar.length)} PM yang dipilih</summary><ul>${daftar.map((r) => html`<li>${r.nama} · ${labelPutaran(r.putaran).toLowerCase()}${r.petugas_nama ? html` <small class="redup">(kini: ${r.petugas_nama})</small>` : ''}</li>`)}</ul></details>
         <div class="galat" data-galat hidden style="margin-top:12px"></div>`),
       kaki: String(html`<button type="button" class="btn btn-ghost" data-batal>Batal</button><button type="button" class="btn btn-primary" data-ok>${raw(ikon('send', 18))} Tugaskan &amp; Beri Tahu Petugas</button>`),
     });
-    m.el.addEventListener('input', (e) => { if (!e.target.matches('[data-cari-modal]')) return; const q = e.target.value.trim().toLowerCase(); m.el.querySelectorAll('.pp-kartu').forEach((c) => { c.hidden = !!q && !c.dataset.teks.includes(q); }); });
+    m.el.addEventListener('click', (e) => {
+      if (!e.target.closest('[data-terapkan-semua]')) return;
+      const v = m.el.querySelector('[data-semua]').value; if (!v) return;
+      m.el.querySelectorAll('[data-tg-petugas]').forEach((s) => { s.value = v; });
+    });
     m.el.querySelector('[data-ok]').onclick = async (e) => {
-      const pid = m.el.querySelector('input[name="petugas"]:checked')?.value, g = m.el.querySelector('[data-galat]');
-      if (!pid) { g.hidden = false; g.innerHTML = String(html`${raw(ikon('alert', 20))}<span>Pilih petugas lebih dulu.</span>`); return; }
+      const g = m.el.querySelector('[data-galat]'), kel = new Map();   // petugas_id → [PM]
+      m.el.querySelectorAll('[data-tg]').forEach((b) => { const pid = b.querySelector('[data-tg-petugas]').value, r = pilih.get(b.dataset.tg); if (pid && r) (kel.get(pid) || kel.set(pid, []).get(pid)).push(r); });
+      if (!kel.size) { g.hidden = false; g.innerHTML = String(html`${raw(ikon('alert', 20))}<span>Pilih petugas untuk minimal satu PM.</span>`); return; }
+      const kosong = daftar.length - [...kel.values()].reduce((n, x) => n + x.length, 0), cat = m.el.querySelector('#tg-cat').value.trim() || null;
       const pulih = tombolMuat(e.currentTarget, 'Menugaskan…');
+      let baru = 0, pindah = 0, lewat = 0;
       try {
-        const r = await api.smvTugaskan(daftar.map((x) => ({ bnba_id: x.bnba_id, putaran: x.putaran })), pid, m.el.querySelector('#tg-cat').value.trim() || null);
+        for (const [pid, rows] of kel) {
+          const r = await api.smvTugaskan(rows.map((x) => ({ bnba_id: x.bnba_id, putaran: x.putaran })), pid, cat);
+          baru += r.ditugaskan; pindah += r.dipindah; lewat += (r.dilewati || []).length;
+          rows.forEach((x) => pilih.delete(kunci(x)));
+        }
         m.tutup(); pilih.clear();
-        toast(`${angka(r.ditugaskan)} PM ditugaskan${r.dipindah ? `, ${angka(r.dipindah)} dipindahkan` : ''}. Petugas mendapat notifikasi.${r.dilewati?.length ? ` ${angka(r.dilewati.length)} dilewati (formulir sudah diisi).` : ''}`, 'sukses', 'Penugasan tersimpan');
+        toast(`${angka(baru)} PM ditugaskan kepada ${angka(kel.size)} petugas${pindah ? `, ${angka(pindah)} dipindahkan` : ''}. Tiap petugas mendapat notifikasi.${lewat ? ` ${angka(lewat)} dilewati (formulir sudah diisi).` : ''}${kosong ? ` ${angka(kosong)} PM belum dipilihkan petugas dan tetap dalam pilihan Anda.` : ''}`, 'sukses', 'Penugasan tersimpan');
         muat();
-      } catch (err) { pulih(); g.hidden = false; g.innerHTML = String(html`${raw(ikon('alert', 20))}<span>${pesanGalat(err)}</span>`); }
+      } catch (err) { pulih(); g.hidden = false; g.innerHTML = String(html`${raw(ikon('alert', 20))}<span>${pesanGalat(err)}${baru + pindah ? ' (sebagian PM sudah tersimpan; muat ulang halaman untuk melihat.)' : ''}</span>`); muat(); }
     };
   }
 
   el.addEventListener('click', async (e) => {
     const sp = e.target.closest('[data-saring-status]'); if (sp) { f.status = f.status === sp.dataset.saringStatus ? '' : sp.dataset.saringStatus; $('[data-f="status"]').value = f.status; return muat(); }
+    const rp = e.target.closest('[data-rekom-pm]');
+    if (rp) { const r = d.baris.find((x) => kunci(x) === rp.dataset.rekomPm); if (r && !r.isian_id) { pilih.clear(); pilih.set(kunci(r), r); gambarDaftar(); gambarAksi(); return bukaTugaskan(rp.dataset.rekomPetugas); } return; }
     const rg = e.target.closest('[data-rekom-grup]');
     if (rg) { d.baris.filter((r) => ((r.kabkota || 'Tanpa kab/kota') + '|' + (r.provinsi || '')) === rg.dataset.rekomGrup && !r.isian_id).forEach((r) => pilih.set(kunci(r), r)); gambarDaftar(); gambarAksi(); return bukaTugaskan(rg.dataset.rekomPetugas); }
     const pt = e.target.closest('[data-saring-petugas]'); if (pt) { f.petugas = f.petugas === pt.dataset.saringPetugas ? '' : pt.dataset.saringPetugas; $('[data-f="petugas"]').value = f.petugas; return muat(); }

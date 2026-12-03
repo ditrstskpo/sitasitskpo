@@ -17,6 +17,7 @@ import { segmen, ambilSemua } from './_t34.js';
 import { HASIL, URUT_HASIL, STATUS_SMV, STATUS_BELANJA, lencanaHasil, lencanaStatus, chipJatuhTempo, sisaHari, cincin, bandingPendapatan, bukaFormSmv, bukaBelanja, catatanPratinjau,
   aturMingguan, labelPutaran, namaPutaran, daftarPutaran, mingguanAktif } from './_smv.js';
 import * as P from '../core/peran.js';
+import { teksKondisiRinci } from './_kondisi-barang.js';
 
 export async function render(el, { sesi: s, query }) {
   const petugas = P.isPetugas(s), pegawai = P.isPegawai(s);
@@ -201,10 +202,10 @@ export async function render(el, { sesi: s, query }) {
       try {
         const rows = await ambilSemua(api.smvDaftar, { ...Object.fromEntries(Object.entries(f).filter(([k, x]) => x !== '' && !['hal', 'per'].includes(k))), mode: 'semua' }, 200);
         await unduhExcel(namaUnduhan('Supermonev'), [{ nama: 'Supermonev', kolom: ['NAMA PM', 'NIK', 'POKJA', 'KAB/KOTA', 'PROVINSI', mingguanAktif() ? 'MINGGU KE' : 'PUTARAN', 'JATUH TEMPO', 'TGL KUNJUNGAN', 'PETUGAS', 'USAHA BERJALAN', 'JENIS USAHA BERUBAH', 'USAHA BARU',
-          'PENDAPATAN KOTOR', 'PENGELUARAN', 'PENDAPATAN BERSIH', 'PENDAPATAN SEBELUM BANTUAN', 'KENAIKAN (%)', 'TAMBAH PEKERJA', 'KONDISI BARANG', 'MODAL USAHA', 'SUMBER MODAL', 'KENDALA', 'RINGKASAN KENDALA',
+          'PENDAPATAN KOTOR', 'PENGELUARAN', 'PENDAPATAN BERSIH', 'PENDAPATAN SEBELUM BANTUAN', 'KENAIKAN (%)', 'TAMBAH PEKERJA', 'KONDISI BARANG', 'KONDISI PER BARANG', 'MODAL USAHA', 'SUMBER MODAL', 'KENDALA', 'RINGKASAN KENDALA',
           'HASIL OTOMATIS', 'HASIL', 'STATUS', 'VERIFIKATOR'],
         data: rows.map((r) => [r.nama, r.nik, r.pokja_nama, r.kabkota, r.provinsi, r.putaran, r.jatuh_tempo, r.tgl_kunjungan, r.petugas_nama, r.usaha_berjalan == null ? '' : r.usaha_berjalan ? 'Ya' : 'Tidak',
-          r.usaha_berubah == null ? '' : r.usaha_berubah ? 'Ya' : 'Tidak', r.usaha_baru, r.pendapatan_kotor, r.pengeluaran, r.pendapatan_bersih, r.dasar_pendapatan, r.kenaikan, r.tambah_pekerja, r.kondisi_barang,
+          r.usaha_berubah == null ? '' : r.usaha_berubah ? 'Ya' : 'Tidak', r.usaha_baru, r.pendapatan_kotor, r.pengeluaran, r.pendapatan_bersih, r.dasar_pendapatan, r.kenaikan, r.tambah_pekerja, r.kondisi_barang, teksKondisiRinci(r),
           r.modal_usaha, r.sumber_modal, r.kendala, r.ringkasan_kendala, HASIL[r.hasil_otomatis]?.l || '', HASIL[r.hasil]?.l || '', STATUS_SMV[r.status]?.l || r.status, r.diverifikasi_nama]) }]);
         toast(`${angka(rows.length)} isian diunduh.`);
       } catch (err) { toast(pesanGalat(err), 'galat'); }

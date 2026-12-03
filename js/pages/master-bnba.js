@@ -83,7 +83,21 @@ export async function render(el, { sesi: s, query }) {
     const hf = e.target.closest('[data-hapus-f]');
     if (hf) { f[hf.dataset.hapusF] = ''; const x = el.querySelector(`[data-f="${hf.dataset.hapusF}"]`); if (x) x.value = ''; if (hf.dataset.hapusF === 'q') $('[data-q]').value = ''; return ubahF(); }
     if (e.target.closest('[data-reset]')) { Object.keys(f).forEach((k) => { f[k] = ''; }); el.querySelectorAll('[data-f]').forEach((x) => { x.value = ''; }); $('[data-q]').value = ''; return ubahF(); }
-    if (e.target.closest('[data-cetak]')) return window.print();
+    const cp = e.target.closest('[data-cetak]');
+    if (cp) {
+      const pulih = tombolMuat(cp, 'Menyusun PDF…');
+      try {
+        const rows = await api.eksporBnba({ q: f.q, pokja_id: f.pokja, klaster: f.klaster, status: f.status, provinsi: f.provinsi, kabkota: f.kabkota, jenis_bantuan: f.jenis });
+        if (!rows.length) toast('Tidak ada data terverifikasi yang cocok dengan saringan.', 'info');
+        else {
+          const { unduhDaftarPdf } = await import('./master-bnba-pdf.js');
+          const sar = Object.entries(f).filter(([, v]) => v).map(([k, v]) => (k === 'pokja' ? 'Pokja ' + (pokja.find((p) => p.id === v)?.nama_pendek || '') : k + ' ' + (JENIS_BANTUAN[v] || STATUS_BNBA[v]?.l || v))).join(' · ');
+          const n = await unduhDaftarPdf(rows, { saringan: sar, pengguna: s?.pengguna?.nama || '' });
+          toast(`${angka(rows.length)} PM diekspor ke PDF (${angka(n)} halaman, A4 mendatar). Ekspor tercatat di audit log.`);
+        }
+      } catch (err) { toast(pesanGalat(err), 'galat'); }
+      pulih(); return;
+    }
     if (e.target.closest('[data-ulang]')) { hapusCache('bnba'); return muat(); }
     const ek = e.target.closest('[data-ekspor]');
     if (ek) {

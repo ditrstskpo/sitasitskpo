@@ -5,7 +5,7 @@ import { ikon } from '../core/icons.js';
 import { api } from '../core/api.js';
 import { logo, pasangReveal, toast, pesanGalat, tombolMuat } from '../core/ui.js';
 
-const UNIT = ['KPO dan PMBS', 'Gepenglung', 'BWBP dan Eks Napiter', 'KTK dan WTS', 'Hukum', 'Tata Usaha (TU)', 'Keuangan', 'Perencanaan', 'Kepegawaian', 'Supermonev', 'Data', 'Pimpinan Direktorat', 'Lainnya'];
+const UNIT = ['KPO dan PMBS', 'Gepenglung', 'BWBP dan Eks Napiter', 'KTK dan WTS', 'Hukum', 'Tata Usaha (TU)', 'Keuangan', 'Perencanaan', 'Kepegawaian', 'Supermonev', 'Data', 'PPPK Pendamping di Sentra', 'PPPK Pendamping di Dinas Sosial', 'Pimpinan Direktorat', 'Lainnya'];
 
 export async function render(el, { query } = {}) {
   const emailAwal = (query?.get('email') || '').slice(0, 160);

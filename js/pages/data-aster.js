@@ -43,6 +43,7 @@ export async function render(el, { sesi: s }) {
     <div data-kpi><div class="kpi-row">${[1, 2, 3, 4].map(() => html`<div class="skel" style="height:148px;border-radius:20px"></div>`)}</div></div>
     </div>
     <section class="card rv" data-capaian style="margin-bottom:24px"><div class="skel" style="height:260px;border-radius:16px"></div></section>
+    <section class="card rv" data-pendamping style="margin-bottom:24px"><div class="skel" style="height:200px;border-radius:16px"></div></section>
     <section class="band berkisi rv angkat3d" style="margin-bottom:24px">
       <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
       ${kepalaPita({ pill: 'Peta Sebaran Aster', sorot: 'Sebaran per Provinsi', sub: 'Pilih tampilan: jumlah target survei atau jumlah Pendamping Lapangan (pensurvei unik) per provinsi.',
@@ -80,6 +81,7 @@ export async function render(el, { sesi: s }) {
       <div class="kpi gold" data-tilt><span class="kpi-badge">${raw(ikon('user-check', 22))}</span><span class="kpi-label">Pendamping Lapangan</span><span class="kpi-num"><span data-hitung="${r.pendamping}">0</span><small>orang</small></span><span class="kpi-note">pensurvei unik</span></div>
       <div class="kpi violet" data-tilt><span class="kpi-badge">${raw(ikon('map', 22))}</span><span class="kpi-label">Provinsi Terjangkau</span><span class="kpi-num"><span data-hitung="${r.provinsi_terjangkau}">0</span><small>/ 38</small></span><span class="kpi-note">${angka(r.per_batch.length)} batch · ${angka(r.per_kabkota.length)}+ kab/kota</span></div></div>`);
     gCapaian(r);
+    gPendamping();
     gPeta();
     $('[data-kab]').innerHTML = String(batang(r.per_kabkota.map((x) => ({ label: x.kabkota, n: x.n })), { maks: 6, warna: '#7CC4F0' }));
     $('[data-tbl-prov]').innerHTML = String(tabelGrafik(r.per_provinsi, [['provinsi', 'Provinsi'], ['n', 'Target survei', angka], ['pendamping', 'Pendamping', angka]], { ringkas: 'Lihat sebaran sebagai tabel' }));
@@ -109,6 +111,40 @@ export async function render(el, { sesi: s }) {
           <td class="kanan"><b>${r.prelist ? angka(Math.round((r.dijangkau_prelist / r.prelist) * 1000) / 10) + '%' : '—'}</b></td><td class="kanan"><b>${angka(r.temuan || 0)}</b></td><td class="kanan"><b>${angka(r.total)}</b></td><td class="kanan"><b>${angka(r.pendamping)}</b></td></tr>
       </tbody></table></div>` : kosong({ ikonNama: 'aster', judul: 'Belum ada data' })}`);
   }
+  // v2.18.0: rekap per Pendamping Lapangan — total data baru (temuan) & dijangkau sesuai prelist, data baru dirinci per klaster
+  let cariPdm = '', semuaPdm = false;
+  const chipKl = (arr, kunci) => arr.filter((k) => k[kunci] > 0).map((k) => html`<span class="pd-chip ${kunci}" title="${k.label}: ${angka(k[kunci])}">${k.label} <b>${angka(k[kunci])}</b></span>`);
+  function gPendamping() {
+    const w = $('[data-pendamping]'); if (!w || !ringkas) return;
+    const semua = ringkas.per_pendamping || [], q = cariPdm.toLowerCase();
+    const rows = semua.filter((x) => !q || x.nama.toLowerCase().includes(q)), tampil = semuaPdm ? rows : rows.slice(0, 15);
+    const tot = (k) => semua.reduce((a, x) => a + (x[k] || 0), 0);
+    w.innerHTML = String(html`<div class="card-head"><span class="ubin">${raw(ikon('user-check', 22))}</span><div><h2 class="card-title">Rekap per Pendamping Lapangan</h2>
+      <p class="card-sub">Jumlah data baru temuan lapangan dan yang dijangkau sesuai prelist untuk setiap pendamping. Data baru dirinci per klaster PM.</p></div>
+      <div class="aksi-kepala"><label class="input-ikon">${raw(ikon('search', 16))}<input class="input" data-cari-pdm placeholder="Cari nama pendamping" value="${cariPdm}" aria-label="Cari pendamping"></label>
+        <button class="btn btn-secondary btn-sm" data-unduh-pdm>${raw(ikon('sheet', 16))} Unduh rekap</button></div></div>
+      ${semua.length ? html`<div class="table-wrap"><table class="tbl ringkas tbl-pendamping"><thead><tr><th>No</th><th>Pendamping</th><th class="kanan">Dijangkau sesuai prelist</th><th class="kanan">Data baru temuan</th><th class="kanan">Total</th><th>Rincian data baru per klaster</th></tr></thead><tbody>
+        ${tampil.map((x, n) => html`<tr><td>${n + 1}</td><td><b>${x.nama}</b></td><td class="kanan">${angka(x.prelist)}</td><td class="kanan">${angka(x.temuan)}</td><td class="kanan"><b>${angka(x.total)}</b></td>
+          <td><div class="pd-chips">${x.temuan ? chipKl(x.klaster, 'temuan') : html`<span class="redup">—</span>`}</div>${x.prelist ? html`<div class="pd-chips pd-sub"><small>Prelist:</small>${chipKl(x.klaster, 'prelist')}</div>` : ''}</td></tr>`)}
+        ${rows.length ? '' : html`<tr><td colspan="6" class="redup" style="text-align:center">Tidak ada pendamping yang cocok.</td></tr>`}
+        <tr class="baris-total"><td></td><td><b>Jumlah ${angka(semua.length)} pendamping</b></td><td class="kanan"><b>${angka(tot('prelist'))}</b></td><td class="kanan"><b>${angka(tot('temuan'))}</b></td><td class="kanan"><b>${angka(tot('total'))}</b></td><td></td></tr>
+      </tbody></table></div>${rows.length > 15 ? html`<div style="text-align:center;margin-top:12px"><button class="btn btn-ghost btn-sm" data-semua-pdm>${semuaPdm ? 'Tampilkan 15 teratas' : `Tampilkan semua (${angka(rows.length)})`}</button></div>` : ''}`
+        : kosong({ ikonNama: 'aster', judul: 'Belum ada data pendamping', teks: 'Rekap muncul setelah ada data Aster terverifikasi yang memuat nama atau NIK pensurvei.' })}`);
+    segarkanEfek(w);
+  }
+  const unduhRekapPdm = async (tombol) => {
+    const pulih = tombolMuat(tombol, 'Menyiapkan…');
+    try {
+      const semua = ringkas?.per_pendamping || [];
+      if (!semua.length) { toast('Belum ada data pendamping.', 'info'); return pulih(); }
+      const kl = [...KLASTER, 'Belum diisi'], ambilKl = (x, k, j) => x.klaster.find((c) => c.label === k)?.[j] || 0;
+      await unduhExcel(namaUnduhan('Rekap-Pendamping-Aster'), [{ nama: 'Rekap Pendamping',
+        kolom: ['NO', 'PENDAMPING', 'DIJANGKAU SESUAI PRELIST', 'DATA BARU TEMUAN', 'TOTAL', ...kl.map((k) => 'BARU · ' + k.toUpperCase()), ...kl.map((k) => 'PRELIST · ' + k.toUpperCase())],
+        data: semua.map((x, n) => [n + 1, x.nama, x.prelist, x.temuan, x.total, ...kl.map((k) => ambilKl(x, k, 'temuan')), ...kl.map((k) => ambilKl(x, k, 'prelist'))]) }]);
+      toast('Rekap pendamping terunduh.');
+    } catch (err) { toast(pesanGalat(err), 'galat'); }
+    pulih();
+  };
   const gTabel = (d) => {
     const sb = $('[data-f="batch"]');
     if (sb.options.length <= 1 && d.batch?.length) sb.innerHTML = String(opsi(d.batch, f.batch, 'Semua batch'));
@@ -132,11 +168,14 @@ export async function render(el, { sesi: s }) {
   const ubahF = () => { hal = 1; muat(); };
   el.querySelectorAll('[data-f]').forEach((x) => x.addEventListener(x.tagName === 'INPUT' && x.type !== 'date' ? 'input' : 'change', debounce(() => { f[x.dataset.f] = x.value.trim(); ubahF(); }, x.type === 'date' || x.tagName === 'SELECT' ? 0 : 400)));
   $('[data-q]').addEventListener('input', debounce((e) => { f.q = e.target.value.trim(); ubahF(); }, 300));
+  el.addEventListener('input', debounce((e) => { if (e.target.matches('[data-cari-pdm]')) { cariPdm = e.target.value.trim(); gPendamping(); const i = $('[data-cari-pdm]'); i?.focus(); i?.setSelectionRange(i.value.length, i.value.length); } }, 200));
   el.addEventListener('click', async (e) => {
     const pm = e.target.closest('[data-peta-mode]'); if (pm) { modePeta = pm.dataset.petaMode; return gPeta(); }
     const pg = e.target.closest('[data-hal]'); if (pg && !pg.disabled) { hal = Number(pg.dataset.hal); return muat(); }
     if (e.target.closest('[data-reset]')) { Object.keys(f).forEach((k) => { f[k] = ''; }); el.querySelectorAll('[data-f]').forEach((x) => { x.value = ''; }); $('[data-q]').value = ''; return ubahF(); }
     if (e.target.closest('[data-ulang]')) { hapusCache('aster:'); return muat(); }
+    const sp = e.target.closest('[data-semua-pdm]'); if (sp) { semuaPdm = !semuaPdm; return gPendamping(); }
+    const up = e.target.closest('[data-unduh-pdm]'); if (up) return unduhRekapPdm(up);
     const u = e.target.closest('[data-unduh]');
     if (u) {
       const pulih = tombolMuat(u, 'Menyiapkan…');

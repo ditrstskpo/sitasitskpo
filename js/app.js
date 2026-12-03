@@ -14,6 +14,7 @@ import { pergi } from './core/nav.js';
 import { pantauJaringan, preconnect } from './core/jaringan.js';
 import { mulaiPantauIdle } from './core/sesi-idle.js';
 import { mulaiKehadiran } from './core/kehadiran.js';
+import { mulaiDokOnline } from './core/dok-online.js';
 import { mulaiGeserAtas } from './core/geser-atas.js';
 import { mulaiPaskan } from './core/paskan.js';
 import { CONFIG } from './config.js';
@@ -101,6 +102,7 @@ async function muatSesi({ login = false } = {}) {
     mulaiRealtime(s);
     mulaiPantauIdle();
     mulaiKehadiran();
+    mulaiDokOnline();
     mulaiGeserAtas(); mulaiPaskan();
     return s;
   }

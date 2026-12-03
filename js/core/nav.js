@@ -2,6 +2,7 @@
 import { api } from './api.js';
 import { state, bersihkanSemua } from './store.js';
 import { hentikanKehadiran } from './kehadiran.js';
+import { hentikanDokOnline } from './dok-online.js';
 import { hentikanPantauIdle } from './sesi-idle.js';
 
 /** Pindah ke rute. Bila rute sama, halaman dimuat ulang. */
@@ -13,6 +14,7 @@ export function pergi(path) {
 
 export async function keluarAplikasi() {
   hentikanKehadiran();
+  hentikanDokOnline();
   try { await api.akhiriKehadiran(); } catch {}
   try { await api.keluar(); } catch {}
   state.hentikanRealtime?.();

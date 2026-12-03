@@ -569,6 +569,16 @@ export async function ringkasanAster(f = {}) {
     return { label: k, prelist: p, dijangkau_prelist: dp, temuan: tm, total: a.length, pendamping: new Set(a.map(pdm).filter(Boolean)).size, persen_prelist: p ? Math.round((dp / p) * 1000) / 10 : null }; });
   return { total: q.length, temuan: q.filter((a) => a.asal_data !== 'prelist').length, dijangkau_prelist: q.filter((a) => a.asal_data === 'prelist').length,
     prelist: pl.reduce((t, x) => t + x.jumlah, 0), per_klaster: perKl,
+    per_pendamping: (() => {
+      const m = new Map();
+      q.filter((x) => x.nik_pensurvei || x.nama_pensurvei).forEach((x) => {
+        const k = pdm(x), e = m.get(k) || { nama: String(x.nama_pensurvei || '').trim() || k, total: 0, temuan: 0, prelist: 0, kl: new Map() };
+        const pl2 = x.asal_data === 'prelist', kl = x.klaster || 'Belum diisi', c = e.kl.get(kl) || { label: kl, temuan: 0, prelist: 0 };
+        e.total++; pl2 ? e.prelist++ : e.temuan++; pl2 ? c.prelist++ : c.temuan++; e.kl.set(kl, c); m.set(k, e);
+      });
+      return [...m.values()].map((e) => ({ nama: e.nama, total: e.total, temuan: e.temuan, prelist: e.prelist, klaster: [...e.kl.values()].sort((a, b) => (b.temuan + b.prelist) - (a.temuan + a.prelist) || a.label.localeCompare(b.label)) }))
+        .sort((a, b) => b.total - a.total || a.nama.localeCompare(b.nama));
+    })(),
     pendamping: new Set(q.map(pdm).filter(Boolean)).size, provinsi_terjangkau: new Set(q.map((a) => a.provinsi)).size, per_provinsi: perProv,
     per_kabkota: hitung(q.filter((a) => a.kabkota), (a) => a.kabkota + '|' + a.provinsi).slice(0, 15).map((x) => ({ kabkota: x.label.split('|')[0], provinsi: x.label.split('|')[1], n: x.n })),
     per_jenis: hitung(q, (a) => a.jenis_ppks || 'Belum diisi'), per_status: hitung(q, (a) => a.status_survei || 'Belum diisi'),
@@ -1109,9 +1119,11 @@ function pastikanKanal() {
   D.pokja.forEach((k) => { if (!D.percakapan.some((c) => c.jenis === 'pokja' && c.pokja_id === k.id)) D.percakapan.push({ id: 'cp-' + k.kode, jenis: 'pokja', pokja_id: k.id, peserta: [], judul: 'Chat Pokja ' + k.nama_pendek, dibuat_pada: I.sekarang(), terakhir_pada: '2026-01-01T00:00:00Z' }); });
   if (!D.percakapan.some((c) => c.jenis === 'lintas')) D.percakapan.push({ id: 'cp-lintas', jenis: 'lintas', pokja_id: null, peserta: [], judul: 'Koordinasi Lintas-Pokja', dibuat_pada: I.sekarang(), terakhir_pada: '2026-01-01T00:00:00Z' });
 }
+// v2.18.0: chat Pokja hanya untuk anggota Pokja itu sendiri (keanggotaan ASLI; Super Admin & simulasi peran tidak ikut)
+const pokjaAsli = () => (I.sayaAktif()?.jenis_akses === 'pegawai' ? d().pengguna_pokja.filter((x) => x.pengguna_id === sayaId()).map((x) => x.pokja_id) : []);
 function cpTerlihat(c) {
   if (!c || !I.isPeg()) return false;
-  if (c.jenis === 'pokja') return I.isSA() || I.idsPokja().includes(c.pokja_id);
+  if (c.jenis === 'pokja') return pokjaAsli().includes(c.pokja_id);
   if (c.jenis === 'lintas') return true;
   if (c.jenis === 'pribadi') return c.peserta.includes(sayaId());
   if (c.ref_tabel === 'usulan') { const u = d().usulan.find((x) => x.id === c.ref_id); return !!u && I.usulanTerlihat(u); }
@@ -1132,13 +1144,13 @@ const kabarPesan = (p) => pendengarPesan.forEach((f) => { try { f(p); } catch {}
 export async function daftarPercakapan() {
   await jeda(); siapkan(); butuhPeg(); pastikanKanal();
   const urut = { lintas: 1, pokja: 2, pribadi: 3, diskusi: 4 };
-  return d().percakapan.filter((c) => cpTerlihat(c) && (c.jenis !== 'pokja' || I.idsPokja().includes(c.pokja_id) || (I.isSA() && !I.idsPokja().length))
+  return d().percakapan.filter((c) => cpTerlihat(c) && (c.jenis !== 'pokja' || pokjaAsli().includes(c.pokja_id))
     && (c.jenis !== 'diskusi' || d().pesan.some((p) => p.percakapan_id === c.id && p.pengirim_id === sayaId())))
     .sort((a, b) => urut[a.jenis] - urut[b.jenis] || String(b.terakhir_pada).localeCompare(String(a.terakhir_pada))).map(cpJson);
 }
 export async function jumlahPesanBelum() {
   await jeda(30); siapkan(); if (!I.isPeg()) return 0;
-  return d().percakapan.filter((c) => ['pokja', 'lintas', 'pribadi'].includes(c.jenis) && cpTerlihat(c) && (c.jenis !== 'pokja' || I.idsPokja().includes(c.pokja_id))).reduce((s, c) => s + cpJson(c).belum, 0);
+  return d().percakapan.filter((c) => ['pokja', 'lintas', 'pribadi'].includes(c.jenis) && cpTerlihat(c) && (c.jenis !== 'pokja' || pokjaAsli().includes(c.pokja_id))).reduce((s, c) => s + cpJson(c).belum, 0);
 }
 export async function bukaPribadi(uid) {
   await jeda(); siapkan(); butuhPeg();
@@ -1182,9 +1194,24 @@ export async function kirimPesan(id, isi) {
   if (c.jenis === 'pribadi') { lawan = c.peserta.find((u) => u !== sayaId()); belumLawan = d().pesan.filter((p) => p.percakapan_id === id && p.pengirim_id !== lawan && !p.dihapus && p.id > (d().baca34[id + ':' + lawan] || 0)).length; }
   const p = { id: ++d().seq_pesan, percakapan_id: id, pengirim_id: sayaId(), pengirim_nama: I.namaSaya(), isi: v, dihapus: false, dibuat_pada: I.sekarang() };
   d().pesan.push(p); c.terakhir_pada = p.dibuat_pada; d().baca34[id + ':' + sayaId()] = p.id;
-  if (lawan && !belumLawan) beriTahu([lawan], 'PESAN_PRIBADI', 'Pesan baru dari ' + I.namaSaya(), v.slice(0, 140), '#/pesan?c=' + id);
+  if (lawan && !belumLawan) beriTahu([lawan], 'PESAN_PRIBADI', 'Pesan baru dari ' + I.namaSaya(), 'Buka Pesan & Komunikasi untuk membacanya.', '#/pesan?c=' + id);
+  if (['pokja', 'lintas'].includes(c.jenis) && v.includes('@')) {
+    const sebut = pesertaSebut(c).filter((u) => new RegExp('(^|[^\\p{L}\\p{N}])@' + u.nama.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^\\p{L}\\p{N}])', 'u').test(v.toLowerCase())).map((u) => u.id);
+    if (sebut.length) beriTahu(sebut, 'PESAN_SEBUT', I.namaSaya() + ' menyebut Anda di ' + (c.judul || 'percakapan'), 'Buka percakapan untuk membaca pesannya.', '#/pesan?c=' + id);
+  }
   I.simpan(); setTimeout(() => kabarPesan(p), 0);
   return { ...I.salin(p), milik_saya: true };
+}
+/** Pegawai yang dapat disebut (@nama): anggota Pokja (chat Pokja) atau semua pegawai aktif (Lintas-Pokja). */
+function pesertaSebut(c) {
+  return d().pengguna.filter((u) => u.aktif && u.jenis_akses === 'pegawai' && u.id !== sayaId()
+    && (c.jenis === 'lintas' || d().pengguna_pokja.some((pp) => pp.pengguna_id === u.id && pp.pokja_id === c.pokja_id)));
+}
+export async function pesertaPercakapan(id) {
+  await jeda(30); siapkan();
+  const c = d().percakapan.find((x) => x.id === id); if (!cpTerlihat(c)) throw g('Percakapan tidak ditemukan.');
+  if (!['pokja', 'lintas'].includes(c.jenis)) return [];
+  return pesertaSebut(c).map((u) => ({ id: u.id, nama: u.nama })).sort((a, b) => a.nama.localeCompare(b.nama));
 }
 export async function tandaiBacaPercakapan(id) {
   await jeda(20); siapkan();

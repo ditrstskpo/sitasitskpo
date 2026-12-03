@@ -4,6 +4,7 @@ import { angka, tanggal } from '../core/util.js';
 import { rupiah } from '../core/bnba.js';
 import { namaUnduhan } from '../core/komp.js';
 import { susunProfil, HASIL_LABEL, HASIL_WARNA, fotoProfilDari, daftarFotoDok } from './_profil-data.js';
+import { teksKondisiRinci } from './_kondisi-barang.js';
 
 const F = 'Calibri', GELAP = '0B3B2A', HIJAU = '17824A', EMAS = 'E7B416', JUDUL = '142033', REDUP = '66717E', GARIS = 'E3E8EE';
 const W = 13.333, ATAS = 1.3, BAWAH = 6.9;   // area isi slide (inci)
@@ -192,7 +193,7 @@ export async function unduhProfilPptx({ d, smv, dok, penuh = null, mode = 'inter
     kotakKv(sl, 0.4, ATAS, 4.1, BAWAH - ATAS, 'Keberhasilan & keuangan', [['Tanggal kunjungan', tanggal(i.tgl_kunjungan)], ['Hasil', HASIL_LABEL[i.hasil] || i.hasil || '—'],
       ['Usaha berjalan', i.usaha_berjalan == null ? '—' : i.usaha_berjalan ? 'Ya' : 'Tidak'], ['Pendapatan kotor', rupiah(i.pendapatan_kotor)], ['Pengeluaran', rupiah(i.pengeluaran)],
       ['Pendapatan bersih', rupiah(i.pendapatan_bersih)], ['Perubahan', i.kenaikan == null ? '—' : (i.kenaikan > 0 ? '+' : '') + angka(i.kenaikan) + '%'], ['Tambahan pekerja', angka(i.tambah_pekerja || 0) + ' orang']]);
-    kotakKv(sl, 4.62, ATAS, 4.1, BAWAH - ATAS, 'Situasi barang & modal', [['Kondisi barang', i.kondisi_barang || '—'], ['Modal usaha', rupiah(i.modal_usaha)], ['Sumber modal', i.sumber_modal || '—'],
+    kotakKv(sl, 4.62, ATAS, 4.1, BAWAH - ATAS, 'Situasi barang & modal', [['Kondisi barang', ((t) => (t.length > 150 ? t.slice(0, 147) + '…' : t) || '—')(teksKondisiRinci(i))], ['Modal usaha', rupiah(i.modal_usaha)], ['Sumber modal', i.sumber_modal || '—'],
       ['Catatan barang', i.catatan_barang || '—'], ['Perkembangan', i.perkembangan || '—']]);
     kotak(sl, 8.84, ATAS, 4.09, BAWAH - ATAS, 'Kendala');
     const kd = potong(i.ringkasan_kendala || i.kendala || 'Tidak ada kendala tercatat.', 420);

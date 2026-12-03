@@ -402,10 +402,27 @@ export async function smvFormulir(bid, putaran) {
     petugas_nama: t ? namaPengguna(t.petugas_id) : null, dasar: dz.nilai, dasar_sumber: dz.sumber, dasar_kotor: b.pendapatan_kotor_awal ?? null, dasar_biaya: b.biaya_awal ?? null,
     boleh_isi: (I.isSA() || t?.petugas_id === sayaId()) && ['draft', 'perlu_perbaikan', undefined].includes(s?.status),
     boleh_verifikasi: verifikator() && s?.status === 'menunggu', isian: s ? smvJson(s) : null,
+    inventaris: I.salin(d().belanja.find((x) => x.bnba_id === bid)?.inventaris || []),
     foto: s ? d().berkas.filter((q) => q.konteks === 'smv' && q.ref_id === s.id && !q.dihapus).map(tanpaDrive) : [],
     riwayat: d().supermonev.filter((x) => x.bnba_id === bid && x.putaran !== put).sort((a, c) => a.putaran - c.putaran)
       .map((x) => ({ putaran: x.putaran, status: x.status, hasil: x.hasil, label_hasil: labelHasil(x.hasil), pendapatan_bersih: x.pendapatan_bersih, tgl_kunjungan: x.tgl_kunjungan })) };
 }
+const KONDISI_OK = ['Baik', 'Rusak ringan', 'Rusak berat', 'Hilang', 'Dijual/dipindahtangankan'];
+const RANK_KONDISI = { 'Hilang': 5, 'Dijual/dipindahtangankan': 4, 'Rusak berat': 3, 'Rusak ringan': 2, 'Baik': 1 };
+/** Meniru app.rapikan_kondisi_rinci + app.kondisi_terburuk (SQL Tahap 19). */
+function rapikanRinci(r) {
+  if (!Array.isArray(r)) return [];
+  if (r.length > 60) throw g('Maksimal 60 barang per isian.');
+  return r.map((e) => {
+    const nama = String(e?.nama || '').trim().slice(0, 120), k = String(e?.kondisi || '').trim() || null;
+    if (!nama) return null;
+    if (k && !KONDISI_OK.includes(k)) throw g(`Kondisi barang "${nama}" tidak dikenal.`);
+    const tambahan = e.sumber === 'tambahan';
+    return { nama, jumlah: String(e.jumlah ?? '').trim() || null, satuan: String(e.satuan || '').trim().slice(0, 30) || null, sumber: tambahan ? 'tambahan' : 'inventaris',
+      jenis_tambahan: tambahan && ['awal_terlewat', 'beli_baru'].includes(e.jenis_tambahan) ? e.jenis_tambahan : null, kondisi: k, catatan: String(e.catatan || '').trim().slice(0, 200) || null };
+  }).filter(Boolean);
+}
+const terburuk = (r) => r.map((x) => x.kondisi).filter(Boolean).sort((a, b) => RANK_KONDISI[b] - RANK_KONDISI[a])[0] || null;
 export async function smvSimpan(p, ajukan = false) {
   await jeda(120); siapkan();
   const bid = p.bnba_id, put = Number(p.putaran), b = bnba(bid);
@@ -416,12 +433,13 @@ export async function smvSimpan(p, ajukan = false) {
   if (!jt) throw g(`PM ini tidak memiliki jadwal monitoring ${labelPut(put).toLowerCase()}.`);
   let s = d().supermonev.find((x) => x.bnba_id === bid && x.putaran === put);
   if (s && !['draft', 'perlu_perbaikan'].includes(s.status)) throw g('Isian sudah diajukan atau terverifikasi; tidak dapat diubah.');
+  const rinci = rapikanRinci(p.kondisi_rinci);
   const berjalan = bool(p.usaha_berjalan), berubah = bool(p.usaha_berubah), kotor = num(p.pendapatan_kotor), kel = num(p.pengeluaran);
   let bersih = num(p.pendapatan_bersih); if (bersih == null && kotor != null) bersih = kotor - (kel || 0);
   let dz = dasar(bid); if (dz.nilai == null && num(p.dasar_pendapatan) != null) dz = { nilai: num(p.dasar_pendapatan), sumber: 'isian' };
   if (!s) { s = { id: I.uid(), bnba_id: bid, putaran: put, jatuh_tempo: jt, status: 'draft', dibuat_pada: I.sekarang(), kategori_kendala: [] }; d().supermonev.push(s); }
   Object.assign(s, { tgl_kunjungan: tgl(p.tgl_kunjungan), usaha_berjalan: berjalan, usaha_berubah: berubah, usaha_baru: berubah ? teks(p.usaha_baru) : null, pendapatan_kotor: kotor, pengeluaran: kel,
-    rincian_pengeluaran: teks(p.rincian_pengeluaran), pendapatan_bersih: bersih, tambah_pekerja: int(p.tambah_pekerja), kondisi_barang: teks(p.kondisi_barang), catatan_barang: teks(p.catatan_barang),
+    rincian_pengeluaran: teks(p.rincian_pengeluaran), pendapatan_bersih: bersih, tambah_pekerja: int(p.tambah_pekerja), kondisi_barang: terburuk(rinci) || teks(p.kondisi_barang), kondisi_rinci: rinci, catatan_barang: teks(p.catatan_barang),
     modal_usaha: num(p.modal_usaha), sumber_modal: teks(p.sumber_modal), kendala: teks(p.kendala), perkembangan: teks(p.perkembangan), dasar_pendapatan: dz.nilai, dasar_sumber: dz.sumber,
     petugas_id: sayaId(), petugas_nama: I.namaSaya(), hasil_otomatis: nilaiSmv(berjalan, berubah, bersih, dz.nilai), ringkasan_kendala: ringkasKendala(p.kendala),
     kategori_kendala: kategoriKendala(p.kendala), diubah_pada: I.sekarang() });
@@ -431,7 +449,8 @@ export async function smvSimpan(p, ajukan = false) {
       : s.usaha_berjalan && s.usaha_berubah == null ? 'Jawab pertanyaan "Apakah jenis usaha berubah dari bantuan awal?".'
       : s.usaha_berjalan && s.usaha_berubah && !s.usaha_baru ? 'Tuliskan jenis usaha yang baru.'
       : s.usaha_berjalan && (s.pendapatan_kotor == null || s.pengeluaran == null) ? 'Isi pendapatan kotor dan pengeluaran bulan ini.'
-      : !s.kondisi_barang ? 'Pilih kondisi barang bantuan.' : null;
+      : (s.kondisi_rinci || []).some((x) => !x.kondisi) ? 'Pilih kondisi barang untuk setiap barang pada daftar (atau hapus barang yang tidak ada).'
+      : !(s.kondisi_rinci || []).length && !s.kondisi_barang ? 'Pilih kondisi barang bantuan: isi kondisi tiap barang, atau pilih "Tidak ada barang".' : null;
     if (err) { I.simpan(); throw g(err); }
     Object.assign(s, { status: 'menunggu', diajukan_pada: I.sekarang(), catatan_verifikasi: null });
     I.beriTahu(pengurus('SUPERMONEV', 'kapokja'), 'SMV_MENUNGGU', 'Supermonev menunggu verifikasi', `Isian Supermonev ${b.nama} (${labelPut(put).toLowerCase()}) dari ${I.namaSaya()} menunggu verifikasi.`, '#/supermonev?tab=antrean');
